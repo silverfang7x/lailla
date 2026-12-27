@@ -18,7 +18,7 @@ dist/
 *.spec
 
 # Local-only assets & user state
-comnyang_skins/
+Lailla_skins/
 assets_backup/
 .lailla.json
 .lailla_pid

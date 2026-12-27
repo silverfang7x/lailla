@@ -101,7 +101,7 @@ python build_exe.py
 
 Lailla supports 9-layer Comnyang-compatible `.json` cat rigs out of the box:
 
-1. Open the **`comnyang_skins/`** folder right next to **`Lailla.exe`** (created automatically on first launch).
+1. Open the **`Lailla_skins/`** folder right next to **`Lailla.exe`** (created automatically on first launch).
 2. Drop any compatible `.json` skin file inside.
 3. Open **Settings → Wardrobe** and click the new card to switch live—no restart required.
 

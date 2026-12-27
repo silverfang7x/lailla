@@ -56,12 +56,12 @@ def main():
         sys.exit(res.returncode)
 
     exe_path = os.path.join(HERE, "dist", "Lailla.exe")
-    # Also seed comnyang_skins/ next to dist/Lailla.exe for easy out-of-the-box testing
-    src_cm = os.path.join(HERE, "comnyang_skins")
-    dst_cm = os.path.join(HERE, "dist", "comnyang_skins")
+    # Also seed Lailla_skins/ next to dist/Lailla.exe for easy out-of-the-box testing
+    src_cm = os.path.join(HERE, "Lailla_skins")
+    dst_cm = os.path.join(HERE, "dist", "Lailla_skins")
     if os.path.isdir(src_cm) and not os.path.exists(dst_cm):
         shutil.copytree(src_cm, dst_cm)
-        print(f"Copied comnyang_skins/ -> {dst_cm}")
+        print(f"Copied Lailla_skins/ -> {dst_cm}")
 
     print(f"\nBuilt standalone executable: {exe_path}")
     if os.path.exists(exe_path):

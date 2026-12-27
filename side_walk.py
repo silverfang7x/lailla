@@ -3,7 +3,7 @@
 Draws a plump, side-profile trotting cat with round head, pointed ears,
 whiskers, curved tail held up, alternating stubby paws, and a crisp 1-pixel
 #000000 outline. Automatically samples the active skin's exact colors (both
-Built-in skins/*.json and Custom Comnyang comnyang_skins/*.json rigs).
+Built-in skins/*.json and Custom Comnyang Lailla_skins/*.json rigs).
 """
 
 from __future__ import annotations

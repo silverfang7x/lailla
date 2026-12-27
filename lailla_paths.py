@@ -29,7 +29,7 @@ def get_user_data_path(*parts: str) -> str:
 
 
 def ensure_comnyang_dir() -> str:
-    """Return comnyang_skins/ next to Lailla.exe, creating it on first launch."""
-    d = get_user_data_path("comnyang_skins")
+    """Return Lailla_skins/ next to Lailla.exe, creating it on first launch."""
+    d = get_user_data_path("Lailla_skins")
     os.makedirs(d, exist_ok=True)
     return d

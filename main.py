@@ -204,7 +204,7 @@ GLOBAL_DEFAULTS = {"stretch_minutes": 50, "sleep_seconds": 75,
                    "guard_mode": False, "guard_timer_min": 0,
                    "hide_mode": False,
                    "art_style": "new", "skin": "orange_tabby",
-                   "gravity": True, "no_shorts": True,
+                   "gravity": True, "no_shorts": False,
                    "game_mode": False, "game_mode_action": "suspend",
                    "game_ignore_browsers": True, "game_processes": [],
                    "cpu_monitor": False, "cpu_threshold": 85,
@@ -5663,11 +5663,15 @@ class Manager(QObject):
         g = self.cfg["global"]
         want_list = g.get("autoclose", False) and g.get("autoclose_list")
         if platform.system() != "Windows" or not (
-                want_list or g.get("no_shorts", True)):
+                want_list or g.get("no_shorts", False)):
+            self._ac_job = None
+            return
+        if getattr(self, "_game_suspended", False) or g.get("force_sleep", False):
             self._ac_job = None
             return
         cat = self.primary()
-        if cat is None:
+        if cat is None or cat.state == SLEEP:
+            self._ac_job = None
             return
         if getattr(self, "_ac", None) is None:
             try:
@@ -5704,7 +5708,7 @@ class Manager(QObject):
             try:
                 if g.get("autoclose", False) and g.get("autoclose_list"):
                     hit = ac.find(g["autoclose_list"])
-                if not hit and g.get("no_shorts", True):
+                if not hit and g.get("no_shorts", False):
                     hit = self._shorts_hit(ac)
             except Exception:
                 hit = None
@@ -5966,7 +5970,7 @@ class Manager(QObject):
 
     def toggle_no_shorts(self):
         g = self.cfg["global"]
-        g["no_shorts"] = not g.get("no_shorts", True)
+        g["no_shorts"] = not g.get("no_shorts", False)
         save_config(self.cfg)
         self.say_primary("no YouTube Shorts 📵 — I'll close them"
                          if g["no_shorts"] else "Shorts allowed… for now", 3)

@@ -1,11 +1,11 @@
 """Comnyang 9-layer JSON cat rig loader and pixel-art compositor.
 
-Scans comnyang_skins/*.json, parses the 9 independent pixel-layer arrays
+Scans Lailla_skins/*.json, parses the 9 independent pixel-layer arrays
 (body, head, earL, earR, tail, legFl, legFr, legRl, legRr) plus baseColor,
 eyeBgColor, eyeColorLeft, eyeColorRight, eyePupilScale, and oddEye, renders
 each part onto its own transparent RGBA surface so animations can move parts
 independently, and composites them with crisp 1-pixel #000000 outlines and
-white whiskers matching comnyang_skins/goose.png.
+white whiskers matching Lailla_skins/goose.png.
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ def _extract_pattern(data: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def list_comnyang_skins(skins_dir: str) -> list[tuple[str, str, str, dict[str, Any]]]:
-    """Return sorted [(skin_id, display_name, full_path, data), ...] from comnyang_skins/."""
+    """Return sorted [(skin_id, display_name, full_path, data), ...] from Lailla_skins/."""
     out = []
     if not os.path.isdir(skins_dir):
         return out

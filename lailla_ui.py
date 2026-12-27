@@ -739,11 +739,11 @@ class LaillaSettingsWindow(QWidget):
         sz_lay.addWidget(self._size_pills)
         lay.addWidget(sz_card)
 
-        # Section 1: Custom JSON Cats (from comnyang_skins/)
+        # Section 1: Custom JSON Cats (from Lailla_skins/)
         cm_list = mod.list_all_comnyang_skins()
         cm_card, cm_lay = _make_card(
             "Custom JSON Cats",
-            "Layered pixel rigs loaded from comnyang_skins/.",
+            "Layered pixel rigs loaded from Lailla_skins/.",
         )
         cm_grid = QGridLayout()
         cm_grid.setSpacing(10)
@@ -1134,8 +1134,15 @@ class LaillaSettingsWindow(QWidget):
             bool(g.get("force_sleep", False)),
             lambda _v: self.mgr.toggle_force_sleep(),
         )
+        r_shorts, _ = _make_toggle_row(
+            "Anti-Shorts Guard",
+            "Gently steer away from YouTube Shorts (paused during sleep and Game Mode).",
+            bool(g.get("no_shorts", False)),
+            lambda _v: self.mgr.toggle_no_shorts(),
+        )
         live_lay.addWidget(r_fs)
         live_lay.addWidget(r_slp)
+        live_lay.addWidget(r_shorts)
         lay.addWidget(live_card)
 
         lay.addStretch(1)
