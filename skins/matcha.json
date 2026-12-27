@@ -1,0 +1,13 @@
+{
+  "name": "Matcha",
+  "pattern": "tabby",
+  "colors": {
+    "primary_fur": "#B8D8B0",
+    "secondary_pattern": "#7FA976",
+    "belly_paws": "#F2F9EF",
+    "inner_ear": "#EAB6B8",
+    "eye_color": "#2E3A2C",
+    "nose_blush": "#E89FA4",
+    "outline": "#384E34"
+  }
+}

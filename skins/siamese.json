@@ -1,0 +1,13 @@
+{
+  "name": "Siamese",
+  "pattern": "siamese",
+  "colors": {
+    "primary_fur": "#F3E8D6",
+    "secondary_pattern": "#6F5340",
+    "belly_paws": "#FBF5EB",
+    "inner_ear": "#A97D75",
+    "eye_color": "#4C8CC8",
+    "nose_blush": "#BA8888",
+    "outline": "#3B2B22"
+  }
+}

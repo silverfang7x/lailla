@@ -1,0 +1,13 @@
+{
+  "name": "Pusheen Grey",
+  "pattern": "tabby",
+  "colors": {
+    "primary_fur": "#B2ACA6",
+    "secondary_pattern": "#6F6963",
+    "belly_paws": "#CFC9C3",
+    "inner_ear": "#D8A8A8",
+    "eye_color": "#2D2724",
+    "nose_blush": "#E39FA5",
+    "outline": "#423C38"
+  }
+}

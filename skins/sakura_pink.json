@@ -1,0 +1,13 @@
+{
+  "name": "Sakura Pink",
+  "pattern": "tabby",
+  "colors": {
+    "primary_fur": "#F7CBD7",
+    "secondary_pattern": "#E398AE",
+    "belly_paws": "#FFF5F8",
+    "inner_ear": "#F299B0",
+    "eye_color": "#4B2E3C",
+    "nose_blush": "#EC7F9B",
+    "outline": "#6E3B4E"
+  }
+}

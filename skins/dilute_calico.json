@@ -1,0 +1,14 @@
+{
+  "name": "Dilute Calico",
+  "pattern": "dilute_calico",
+  "colors": {
+    "primary_fur": "#FAF7F2",
+    "secondary_pattern": "#F0B992",
+    "tertiary_pattern": "#9AA0AC",
+    "belly_paws": "#FFFFFF",
+    "inner_ear": "#F5C4C4",
+    "eye_color": "#38343C",
+    "nose_blush": "#F2AAB0",
+    "outline": "#55505C"
+  }
+}

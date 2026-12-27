@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+.DS_Store
+Thumbs.db
+
+# build artifacts (rebuilt by build_exe.py)
+wheels/
+payload.zip
+*.o
+start_sondercat.sh
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
+# Local-only assets & user state
+comnyang_skins/
+assets_backup/
+.sondercat.json
+.sondercat_pid
+.sondercat_agent
+*.local.json
+settings_error.log
+
+# Upstream bundled binaries (installed via requirements.txt)
+libs/
+SondeR_cat_setup.exe

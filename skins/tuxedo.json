@@ -1,0 +1,13 @@
+{
+  "name": "Tuxedo",
+  "pattern": "tuxedo",
+  "colors": {
+    "primary_fur": "#2F313D",
+    "secondary_pattern": "#23252F",
+    "belly_paws": "#FFFFFF",
+    "inner_ear": "#D99AA2",
+    "eye_color": "#4C8C64",
+    "nose_blush": "#E59AA2",
+    "outline": "#171820"
+  }
+}

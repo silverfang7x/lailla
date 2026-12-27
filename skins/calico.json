@@ -1,0 +1,14 @@
+{
+  "name": "Calico",
+  "pattern": "siamese",
+  "colors": {
+    "primary_fur": "#FAF6F0",
+    "secondary_pattern": "#E88C4C",
+    "tertiary_pattern": "#4B403A",
+    "belly_paws": "#FFFFFF",
+    "inner_ear": "#F4B6B8",
+    "eye_color": "#2E2520",
+    "nose_blush": "#F09CA5",
+    "outline": "#3B302A"
+  }
+}

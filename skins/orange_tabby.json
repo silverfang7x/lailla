@@ -1,0 +1,13 @@
+{
+  "name": "Orange Tabby",
+  "pattern": "tabby",
+  "colors": {
+    "primary_fur": "#F4A259",
+    "secondary_pattern": "#C86D2D",
+    "belly_paws": "#FFF3E2",
+    "inner_ear": "#F5B0A8",
+    "eye_color": "#2E241C",
+    "nose_blush": "#EC8B92",
+    "outline": "#4A2F1D"
+  }
+}

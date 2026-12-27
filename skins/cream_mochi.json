@@ -1,0 +1,13 @@
+{
+  "name": "Cream Mochi",
+  "pattern": "solid",
+  "colors": {
+    "primary_fur": "#F5E6CC",
+    "secondary_pattern": "#E3C9A3",
+    "belly_paws": "#FFFBF4",
+    "inner_ear": "#F4B8B8",
+    "eye_color": "#2E2520",
+    "nose_blush": "#F29EA3",
+    "outline": "#4A3B31"
+  }
+}

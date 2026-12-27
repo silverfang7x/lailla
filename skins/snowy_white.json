@@ -1,0 +1,13 @@
+{
+  "name": "Snowy White",
+  "pattern": "solid",
+  "colors": {
+    "primary_fur": "#F5F6FA",
+    "secondary_pattern": "#E3E6F0",
+    "belly_paws": "#FFFFFF",
+    "inner_ear": "#F6C2CC",
+    "eye_color": "#4C88C4",
+    "nose_blush": "#F4AAB6",
+    "outline": "#686E82"
+  }
+}

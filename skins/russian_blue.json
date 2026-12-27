@@ -1,0 +1,13 @@
+{
+  "name": "Russian Blue",
+  "pattern": "solid",
+  "colors": {
+    "primary_fur": "#7A8CA3",
+    "secondary_pattern": "#63758D",
+    "belly_paws": "#9EB0C4",
+    "inner_ear": "#CFA3AF",
+    "eye_color": "#5DA870",
+    "nose_blush": "#C895A2",
+    "outline": "#2B3442"
+  }
+}

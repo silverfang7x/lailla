@@ -1,0 +1,13 @@
+{
+  "name": "Void (Black)",
+  "pattern": "solid",
+  "colors": {
+    "primary_fur": "#2A2A34",
+    "secondary_pattern": "#1F1F28",
+    "belly_paws": "#363644",
+    "inner_ear": "#7F646B",
+    "eye_color": "#F6D466",
+    "nose_blush": "#9B6D78",
+    "outline": "#121218"
+  }
+}
