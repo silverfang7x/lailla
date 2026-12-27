@@ -8356,6 +8356,12 @@ class CatWindow(QWidget):
         # --- drag: follow the cursor from the tick too, so the cat never
         #     falls behind even when mouse events are missed ---
         if self.dragging:
+            # Real-time failsafe: if the physical left button is no longer held
+            # (e.g. missed release, Alt+Tab, UAC prompt), release immediately!
+            if not self._left_button_held():
+                self._end_drag()
+                self.update()
+                return
             # ease the grab point up to the paws so the cursor "holds" them
             d = self._drag_target_offset - self.drag_offset
             if d.manhattanLength() > 2:
@@ -9206,25 +9212,65 @@ class CatWindow(QWidget):
         elif ev.button() == Qt.RightButton:
             self.build_short_menu().exec(ev.globalPosition().toPoint())
 
+    @staticmethod
+    def _left_button_held():
+        """True only while the physical left mouse button is actually pressed
+        (checks both Qt mouseButtons and Windows GetAsyncKeyState)."""
+        qt_held = bool(QApplication.mouseButtons() & Qt.LeftButton)
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                win_held = bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
+                return qt_held or win_held
+            except Exception:
+                return qt_held
+        return qt_held
+
+    def _end_drag(self):
+        """Centralized, safe drag release — prevents ever sticking to the cursor."""
+        if not self.dragging:
+            return
+        self.dragging = False
+        try:
+            self.releaseMouse()
+        except Exception:
+            pass
+        self._drag_room = 0
+        self._mochi_was_drag = True
+        self._mochi_release_t = time.time()
+        self._sw_t = None
+        self._resize_to_sprite()
+        if self.state == DRAG:
+            self.state = IDLE
+        self._sync_float()
+        if not self._drop_on_window():
+            self._settle_by_gravity()
+        self.mgr.save_all()
+        self.update()
+
     def mouseReleaseEvent(self, ev):
         if ev.button() == Qt.LeftButton and self.dragging:
-            self.dragging = False
-            self._drag_room = 0
-            self._resize_to_sprite()
-            if self.state == DRAG:
-                self.state = IDLE
-            self._sync_float()
-            if self.gcfg.get("guard_mode", False):
-                post = self._guard_post_point()
-                if (abs(self.x() - post.x()) > 40
-                        or abs(self.y() - post.y()) > 40):
-                    self.say(random.choice(
-                        ["back to my post. 😾", "I have a JOB to do.",
-                         "nice try. resuming patrol."]), 2.2)
-                    self._glide_to(post, speed=600)
-            if not self._drop_on_window():
-                self._settle_by_gravity()             # let go mid-air: falls
-            self.mgr.save_all()
+            self._end_drag()
+
+    def focusOutEvent(self, ev):
+        if self.dragging:
+            self._end_drag()
+        super().focusOutEvent(ev)
+
+    def leaveEvent(self, ev):
+        if self.dragging and not self._left_button_held():
+            self._end_drag()
+        super().leaveEvent(ev)
+
+    def hideEvent(self, ev):
+        if self.dragging:
+            self._end_drag()
+        super().hideEvent(ev)
+
+    def keyPressEvent(self, ev):
+        if ev.key() == Qt.Key_Escape and self.dragging:
+            self._end_drag()
+        super().keyPressEvent(ev)
 
     def _swing_step(self, cur_x):
         """Held by the scruff: the body is a pendulum hanging from the
@@ -9263,6 +9309,9 @@ class CatWindow(QWidget):
     def mouseMoveEvent(self, ev):
         gp = ev.globalPosition().toPoint()
         if self.dragging:
+            if not self._left_button_held():
+                self._end_drag()
+                return
             self.move(gp - self.drag_offset)
             self._sync_float()
             dx = gp.x() - self._last_drag_x
