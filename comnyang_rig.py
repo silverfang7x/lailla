@@ -518,7 +518,7 @@ class ComnyangRig:
 
 
 def build_comnyang_atlas(rig: ComnyangRig, frame_names: list[str]) -> tuple[QImage, dict[str, Any]]:
-    """Pack a ComnyangRig's composed frames into a SondeR Cat v2 atlas + metadata."""
+    """Pack a ComnyangRig's composed frames into a Lailla v2 atlas + metadata."""
     cols = 8
     pad = 2
     cell_w = CANVAS_W + pad
@@ -539,7 +539,7 @@ def build_comnyang_atlas(rig: ComnyangRig, frame_names: list[str]) -> tuple[QIma
     pupil_l = _hex_qcolor(rig.eye_color_left, "#1a1a1a")
     pw = max(1, min(4, int(round(3 * max(0.35, min(1.2, rig.pupil_scale))))))
 
-    # Build eyekit patches so SondeR Cat's live eye tracking works cleanly
+    # Build eyekit patches so Lailla's live eye tracking works cleanly
     white_patch = QImage(5, 5, QImage.Format_ARGB32)
     white_patch.fill(Qt.transparent)
     wp = QPainter(white_patch)

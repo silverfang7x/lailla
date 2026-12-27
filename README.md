@@ -68,7 +68,7 @@ pip install pyinstaller pillow
 Run directly from Python:
 
 ```bash
-python sondercat.py
+python main.py
 ```
 
 Build your own standalone `dist/Lailla.exe`:

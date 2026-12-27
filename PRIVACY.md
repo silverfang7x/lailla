@@ -1,13 +1,13 @@
-# Privacy Policy — SondeR cat
+# Privacy Policy — Lailla
 
 _Last updated: 2026_
 
-SondeR cat is a free, open-source desktop pet application. This policy
+Lailla is a free, open-source desktop pet application. This policy
 explains, in plain language, what data the app touches and where it goes.
-The short version: **SondeR cat does not collect, transmit, or sell your
+The short version: **Lailla does not collect, transmit, or sell your
 personal data, and it has no analytics or telemetry of any kind.**
 
-## What SondeR cat stores on your computer
+## What Lailla stores on your computer
 
 The app saves your settings locally on your own PC (in your user profile,
 e.g. `%APPDATA%`), including your chosen cat name, appearance, and — if you
@@ -18,7 +18,7 @@ file.
 
 ## The optional AI assistant
 
-SondeR cat includes an **optional** assistant feature that is **off until you
+Lailla includes an **optional** assistant feature that is **off until you
 choose to set it up** by entering your own third-party AI API key (for
 example, a Google Gemini key that you obtain yourself).
 
@@ -39,7 +39,7 @@ Your use of a third-party AI provider is governed by **that provider's own
 privacy policy and terms** (for example, Google's). Please review the policy
 of whichever provider's API key you supply.
 
-## What SondeR cat does NOT do
+## What Lailla does NOT do
 
 - ❌ No analytics, tracking, or telemetry
 - ❌ No user accounts, no sign-in
@@ -55,6 +55,6 @@ does not send any personal information about you.
 
 ## Contact
 
-SondeR cat is developed openly at
-<https://github.com/Verisonder/SondeR-Cat>. Questions or concerns can be
+Lailla is developed openly at
+<https://github.com/silverfang7x/lailla>. Questions or concerns can be
 raised via the repository's issue tracker.

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  SondeR cat — MSIX package manifest (template).
+  Lailla — MSIX package manifest (template).
 
   Three values MUST be filled in from Partner Center after you reserve the
-  app name "SondeR cat" (they are the same for every future submission):
+  app name "Lailla" (they are the same for every future submission):
 
     1. Identity/@Name          -> Partner Center > your app > Product management
                                   > Product identity > "Package/Identity/Name"
-                                  (looks like  1234ABCD.SondeRcat )
+                                  (looks like  1234ABCD.Lailla )
     2. Identity/@Publisher     -> same page, "Package/Identity/Publisher"
                                   (looks like  CN=XXXXXXXX-XXXX-...  )
     3. PublisherDisplayName    -> your publisher display name
 
   The build script (build_msix.ps1) auto-fills Identity/@Version from
-  APP_VERSION in sondercat.py (e.g. 8.3.0 -> 8.3.0.0; the 4th part must be 0,
+  APP_VERSION in main.py (e.g. 8.3.0 -> 8.3.0.0; the 4th part must be 0,
   the Store reserves it). Leave the placeholders below for the script to
   replace, or edit them by hand.
 -->
@@ -24,13 +24,13 @@
   IgnorableNamespaces="uap rescap">
 
   <Identity
-    Name="PUBLISHER.SondeRcat"
+    Name="PUBLISHER.Lailla"
     Publisher="CN=REPLACE-WITH-PARTNER-CENTER-PUBLISHER-ID"
     Version="0.0.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>SondeR cat</DisplayName>
+    <DisplayName>Lailla</DisplayName>
     <PublisherDisplayName>REPLACE-WITH-PUBLISHER-DISPLAY-NAME</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>A cozy pixel-art desktop cat that lives on your screen — reacts to your typing, chases the cursor, naps, wears headphones to your music, and stands guard.</Description>
@@ -47,11 +47,11 @@
   </Resources>
 
   <Applications>
-    <Application Id="SondeRcat"
-                 Executable="app\SondeRCat.exe"
+    <Application Id="Lailla"
+                 Executable="app\Lailla.exe"
                  EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="SondeR cat"
+        DisplayName="Lailla"
         Description="A cozy pixel-art desktop cat that lives on your screen."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"

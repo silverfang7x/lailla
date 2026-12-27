@@ -6,7 +6,7 @@ tucked paws stay razor-sharp with zero noisy pixels.
 
 Outputs:
   assets/cat/cat.png  -- packed RGBA sprite atlas + eyekit at bottom
-  assets/cat/cat.json -- v2 metadata matching SondeR Cat's CatArt loader
+  assets/cat/cat.json -- v2 metadata matching Lailla's CatArt loader
 
 Zone placeholder colors (replaced dynamically at runtime by skins/*.json):
   K outline           #1E1E2E

@@ -48,7 +48,7 @@ def main():
         "--hidden-import", "side_walk",
         "--hidden-import", "dialogue",
         "--hidden-import", "sprites",
-        os.path.join(HERE, "sondercat.py"),
+        os.path.join(HERE, "main.py"),
     ]
     print("Running:", " ".join(cmd))
     res = subprocess.run(cmd, cwd=HERE)

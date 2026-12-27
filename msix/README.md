@@ -1,7 +1,7 @@
-# SondeR cat — Microsoft Store (MSIX) build
+# Lailla — Microsoft Store (MSIX) build
 
-This folder builds the **Store version** of SondeR cat. It's the *same*
-`sondercat.py` / `sprites.py` / `libs` as the GitHub build — one source, two
+This folder builds the **Store version** of Lailla. It's the *same*
+`main.py` / `sprites.py` / `libs` as the GitHub build — one source, two
 packages. The difference:
 
 |                     | GitHub build (installer)      | Store build (MSIX)              |
@@ -11,7 +11,7 @@ packages. The difference:
 | Updates             | app self-updates from repo    | **Microsoft Store** pushes them |
 | Channel flag        | `APP_CHANNEL = "github"`       | `APP_CHANNEL = "store"` (via the `STORE_BUILD` marker) |
 
-The packaging drops an empty `STORE_BUILD` file next to `sondercat.py`, which
+The packaging drops an empty `STORE_BUILD` file next to `main.py`, which
 flips the app to the Store channel and disables the self-updater — no code
 fork needed.
 
@@ -20,11 +20,11 @@ fork needed.
 1. **Create a free developer account** at <https://partner.microsoft.com> /
    `storedeveloper.microsoft.com`. As of 2026 registration is free for
    individuals and companies; you verify identity with a government ID + selfie.
-2. **Reserve the name** "SondeR cat": Partner Center → Apps and games →
+2. **Reserve the name** "Lailla": Partner Center → Apps and games →
    New product → MSIX app → check availability → reserve.
 3. From the reserved app, copy three values (Product management → Product
    identity):
-   - **Package/Identity/Name**  (e.g. `1234ABCD.SondeRcat`)
+   - **Package/Identity/Name**  (e.g. `1234ABCD.Lailla`)
    - **Package/Identity/Publisher**  (e.g. `CN=xxxxxxxx-....`)
    - **Publisher display name**
 
@@ -40,12 +40,12 @@ any icon tool.
 
 ```powershell
 pwsh ./msix/build_msix.ps1 `
-     -IdentityName  "1234ABCD.SondeRcat" `
+     -IdentityName  "1234ABCD.Lailla" `
      -Publisher     "CN=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" `
      -PublisherName "Your Name"
 ```
 
-Output: `msix/out/SondeRcat.msix` — **unsigned by design**; the Store re-signs
+Output: `msix/out/Lailla.msix` — **unsigned by design**; the Store re-signs
 it during certification. You can locally validate it with the Windows App
 Certification Kit (`certutil` / `WACK`) before submitting.
 

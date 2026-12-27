@@ -1,4 +1,4 @@
-# Editing SondeR cat's animations 🎨
+# Editing Lailla's animations 🎨
 
 Every pose is a **plain-text pixel grid** in one file: `sprites.py`.
 You don't need to be a programmer — if you can edit text, you can redraw
@@ -80,7 +80,7 @@ draw it yourself.
 
 ## What is NOT in sprites.py
 
-Anything that *moves or spawns* is drawn by code in `sondercat.py`:
+Anything that *moves or spawns* is drawn by code in `main.py`:
 pupils following your cursor, hearts, z's, steam puffs, the paper strip,
 thought dots, jumping, wobble, the mochi stretch, running motion. Poses →
 edit yourself; motion → open an issue or ask the developer.

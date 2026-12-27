@@ -1,15 +1,15 @@
 @echo off
 setlocal EnableExtensions
-title SondeR cat installer
+title Lailla installer
 echo.
-echo    /\_/\     SondeR cat installer
+echo    /\_/\     Lailla installer
 echo   ( o.o )    everything included - no pip, no downloads needed
 echo.
 set "SRC=%~dp0"
-set "DEST=%LOCALAPPDATA%\SondeRcat"
+set "DEST=%LOCALAPPDATA%\Lailla"
 
 echo [..] Stopping any running cats...
-powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'sondercat' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match 'lailla' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 
 echo [..] Looking for Python...
 set "PY="
@@ -42,7 +42,7 @@ exit /b 1
 echo [OK] Using Python: %PY%
 
 echo [..] Copying files...
-robocopy "%SRC%." "%DEST%\sondercat" /E /NFL /NDL /NJH /NJS /XD libs .git .venv __pycache__ wheels msix /XF SondeR_cat_setup.exe *.zip >nul
+robocopy "%SRC%." "%DEST%\lailla" /E /NFL /NDL /NJH /NJS /XD libs .git .venv __pycache__ wheels msix /XF Lailla_setup.exe *.zip >nul
 if %errorlevel% GEQ 8 goto copyfail
 if not exist "%SRC%libs" goto libsdone
 robocopy "%SRC%libs" "%DEST%\libs" /E /NFL /NDL /NJH /NJS >nul
@@ -57,25 +57,25 @@ set "PYW=%PY:python.exe=pythonw.exe%"
 if not exist "%PYW%" set "PYW=%PY%"
 
 echo [..] Creating Desktop shortcut...
-set "LNK=%USERPROFILE%\Desktop\SondeR cat.lnk"
-powershell -NoProfile -Command "$q=[char]34;$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%LNK%');$s.TargetPath='%PYW%';$s.Arguments=$q+'%DEST%\sondercat\sondercat.py'+$q;$s.WorkingDirectory='%DEST%\sondercat';$s.IconLocation='%DEST%\sondercat\sondercat_gray.ico';$s.Save()" >nul 2>&1
+set "LNK=%USERPROFILE%\Desktop\Lailla.lnk"
+powershell -NoProfile -Command "$q=[char]34;$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%LNK%');$s.TargetPath='%PYW%';$s.Arguments=$q+'%DEST%\lailla\main.py'+$q;$s.WorkingDirectory='%DEST%\lailla';$s.IconLocation='%DEST%\lailla\assets/lailla.ico';$s.Save()" >nul 2>&1
 if exist "%LNK%" goto lnkok
 rem fallback launcher if shortcut creation was restricted
 (
   echo @echo off
-  echo start "" "%PYW%" "%DEST%\sondercat\sondercat.py"
-) > "%USERPROFILE%\Desktop\SondeR cat.bat"
-set "LNK=%USERPROFILE%\Desktop\SondeR cat.bat"
+  echo start "" "%PYW%" "%DEST%\lailla\main.py"
+) > "%USERPROFILE%\Desktop\Lailla.bat"
+set "LNK=%USERPROFILE%\Desktop\Lailla.bat"
 :lnkok
 
-choice /C YN /N /M "Start SondeR cat automatically when Windows starts? [Y/N] "
+choice /C YN /N /M "Start Lailla automatically when Windows starts? [Y/N] "
 if not %errorlevel%==1 goto nostartup
 copy /Y "%LNK%" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\" >nul 2>&1
 :nostartup
 
 echo.
 echo [OK] Installed! Launching your cat...
-start "" "%PYW%" "%DEST%\sondercat\sondercat.py"
+start "" "%PYW%" "%DEST%\lailla\main.py"
 timeout /t 2 >nul
 exit /b 0
 
@@ -90,7 +90,7 @@ goto :eof
 
 :copyfail
 echo.
-echo [!] Couldn't copy files. If a SondeR cat is running, quit it
+echo [!] Couldn't copy files. If a Lailla is running, quit it
 echo     (right-click the cat, Quit) and run me again.
 pause
 exit /b 1

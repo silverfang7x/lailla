@@ -1,7 +1,7 @@
 @echo off
-title SondeR cat - one click install
+title Lailla - one click install
 echo.
-echo    /\_/\     SondeR cat
+echo    /\_/\     Lailla
 echo   ( o.o )    Setting everything up for you...
 echo.
 if exist "%~dp0install.bat" (

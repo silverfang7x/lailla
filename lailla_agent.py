@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-sonder_agent.py — tell SondeR cat what your AI agent is doing.
+lailla_agent.py — tell Lailla what your AI agent is doing.
 
-The cat watches ~/.sondercat_agent. Write "working|Label" while an agent
+The cat watches ~/.lailla_agent. Write "working|Label" while an agent
 runs and "done|Label" when it finishes; the cat "thinks along" and does a
 happy jump when work completes.
 
 Usage:
-  python sonder_agent.py working [label]      # cat starts thinking along
-  python sonder_agent.py done    [label]      # cat celebrates
-  python sonder_agent.py clear                # reset
+  python lailla_agent.py working [label]      # cat starts thinking along
+  python lailla_agent.py done    [label]      # cat celebrates
+  python lailla_agent.py clear                # reset
 
   # Wrap ANY command (Codex CLI, aider, scripts, builds, tests...):
-  python sonder_agent.py run [label] -- <command> [args...]
-  e.g.  python sonder_agent.py run "Codex" -- codex "fix the tests"
-        python sonder_agent.py run "Build" -- npm run build
+  python lailla_agent.py run [label] -- <command> [args...]
+  e.g.  python lailla_agent.py run "Codex" -- codex "fix the tests"
+        python lailla_agent.py run "Build" -- npm run build
 
 For Claude Code, use hooks instead (see README.md).
 """
@@ -23,7 +23,7 @@ import os
 import subprocess
 import sys
 
-AGENT_FILE = os.path.join(os.path.expanduser("~"), ".sondercat_agent")
+AGENT_FILE = os.path.join(os.path.expanduser("~"), ".lailla_agent")
 
 
 def write(text):

@@ -1,4 +1,4 @@
-/* SondeR cat setup — fully graphical Windows installer (no terminal, ever).
+/* Lailla setup — fully graphical Windows installer (no terminal, ever).
  *
  * What it does, all with hidden child processes:
  *   1. unpack the app files embedded in this .exe (progress bar)
@@ -51,12 +51,12 @@ static int modern_ask(const wchar_t *head, const wchar_t *body)
         GetProcAddress(GetModuleHandleW(L"comctl32"), "TaskDialog");
     if (td) {
         int pressed = 0;
-        if (td(g_wnd, GetModuleHandleW(NULL), L"SondeR cat setup", head,
+        if (td(g_wnd, GetModuleHandleW(NULL), L"Lailla setup", head,
                body, TDCBF_YES_BUTTON | TDCBF_NO_BUTTON, NULL,
                &pressed) == S_OK)
             return pressed == IDYES;
     }
-    return MessageBoxW(g_wnd, head, L"SondeR cat setup",
+    return MessageBoxW(g_wnd, head, L"Lailla setup",
                        MB_YESNO | MB_ICONQUESTION) == IDYES;
 }
 
@@ -64,11 +64,11 @@ static void modern_error(const wchar_t *body)
 {
     PFNTASKDIALOG td = (PFNTASKDIALOG)(void *)
         GetProcAddress(GetModuleHandleW(L"comctl32"), "TaskDialog");
-    if (td && td(g_wnd, GetModuleHandleW(NULL), L"SondeR cat setup",
+    if (td && td(g_wnd, GetModuleHandleW(NULL), L"Lailla setup",
                  L"Something went wrong", body, 0x0001,
                  MAKEINTRESOURCEW(-2) /* TD_ERROR_ICON */, NULL) == S_OK)
         return;
-    MessageBoxW(g_wnd, body, L"SondeR cat setup", MB_OK | MB_ICONERROR);
+    MessageBoxW(g_wnd, body, L"Lailla setup", MB_OK | MB_ICONERROR);
 }
 
 static void apply_dark_chrome(HWND w)
@@ -86,8 +86,8 @@ static void apply_dark_chrome(HWND w)
     }
 }
 static volatile LONG g_busy = 1;
-static wchar_t g_dest[MAX_PATH];      /* %LOCALAPPDATA%\SondeRcat          */
-static wchar_t g_app[MAX_PATH];       /* ...\SondeRcat\sondercat           */
+static wchar_t g_dest[MAX_PATH];      /* %LOCALAPPDATA%\Lailla          */
+static wchar_t g_app[MAX_PATH];       /* ...\Lailla\lailla           */
 static wchar_t g_python[MAX_PATH];    /* full path to python.exe           */
 static FILE *g_log;
 
@@ -240,9 +240,9 @@ static void make_shortcut(int csidl, const wchar_t *pythonw)
     wchar_t dir[MAX_PATH], lnk[MAX_PATH], script[MAX_PATH], icon[MAX_PATH];
     if (FAILED(SHGetFolderPathW(NULL, csidl, NULL, 0, dir)))
         return;
-    _snwprintf(lnk, MAX_PATH, L"%s\\SondeR cat.lnk", dir);
-    _snwprintf(script, MAX_PATH, L"\"%s\\sondercat.py\"", g_app);
-    _snwprintf(icon, MAX_PATH, L"%s\\sondercat_gray.ico", g_app);
+    _snwprintf(lnk, MAX_PATH, L"%s\\Lailla.lnk", dir);
+    _snwprintf(script, MAX_PATH, L"\"%s\\main.py\"", g_app);
+    _snwprintf(icon, MAX_PATH, L"%s\\assets/lailla.ico", g_app);
     IShellLinkW *sl = NULL;
     if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
                                 &IID_IShellLinkW, (void **)&sl)))
@@ -271,35 +271,35 @@ static DWORD WINAPI worker(LPVOID arg)
         _snwprintf(kill, 512,
             L"powershell -NoProfile -Command \"Get-CimInstance "
             L"Win32_Process | Where-Object { $_.Name -like 'python*' -and "
-            L"$_.CommandLine -match 'sondercat' } | ForEach-Object "
+            L"$_.CommandLine -match 'lailla' } | ForEach-Object "
             L"{ Stop-Process -Id $_.ProcessId -Force }\"");
         run_hidden(NULL, kill, 60 * 1000);
         Sleep(400);
     }
 
-    /* 1. download the LATEST SondeR cat straight from GitHub (one file).
+    /* 1. download the LATEST Lailla straight from GitHub (one file).
      * This installer carries no app payload, so it never changes:
      * a permanently stable exe that always installs the newest version. */
-    status(L"Downloading the latest SondeR cat\u2026 (~40 MB)");
+    status(L"Downloading the latest Lailla\u2026 (~40 MB)");
     bar(-1);
     wchar_t zpath[MAX_PATH];
     {
         wchar_t tdir[MAX_PATH];
         GetTempPathW(MAX_PATH, tdir);
-        _snwprintf(zpath, MAX_PATH, L"%ssondercat_latest.zip", tdir);
+        _snwprintf(zpath, MAX_PATH, L"%slailla_latest.zip", tdir);
         DeleteFileW(zpath);
         HRESULT hr = URLDownloadToFileW(NULL,
-            L"https://codeload.github.com/Verisonder/SondeR-Cat/"
+            L"https://codeload.github.com/silverfang7x/lailla/"
             L"zip/refs/heads/main", zpath, 0, NULL);
         if (hr != S_OK || !file_exists(zpath))
-            fail(L"Couldn't download SondeR cat.\n\n"
+            fail(L"Couldn't download Lailla.\n\n"
                  L"Check your internet connection and try again \u2014 "
                  L"or use the offline option: on the GitHub page press "
                  L"Code \u2192 Download ZIP, unblock, extract, and run "
                  L"CLICK_ME_TO_INSTALL.bat.");
         logline("downloaded latest zip");
     }
-    status(L"Unpacking SondeR cat\u2026");
+    status(L"Unpacking Lailla\u2026");
     HANDLE zf = CreateFileW(zpath, GENERIC_READ, FILE_SHARE_READ, NULL,
                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (zf == INVALID_HANDLE_VALUE)
@@ -327,7 +327,7 @@ static DWORD WINAPI worker(LPVOID arg)
         if (!data) fail(L"Couldn't unpack a file.");
         const char *rel = strchr(st.m_filename, '/');
         if (!rel || !*(rel + 1)) { mz_free(data); continue; }
-        rel++;                                  /* strip SondeR-Cat-main/ */
+        rel++;                                  /* strip lailla-main/ */
         size_t rl = strlen(rel);
         if ((rl > 4 && !_stricmp(rel + rl - 4, ".exe"))
                 || !strncmp(rel, ".git", 4)
@@ -347,7 +347,7 @@ static DWORD WINAPI worker(LPVOID arg)
         DWORD wr = 0;
         if (h == INVALID_HANDLE_VALUE ||
             !WriteFile(h, data, (DWORD)usz, &wr, NULL) || wr != usz)
-            fail(L"Couldn't write files. If a SondeR cat is running, "
+            fail(L"Couldn't write files. If a Lailla is running, "
                  L"quit it (right-click the cat) and run this again.");
         CloseHandle(h);
         mz_free(data);
@@ -375,7 +375,7 @@ static DWORD WINAPI worker(LPVOID arg)
         g_python, g_dest, g_app);
     if (run_hidden(g_python, cmd, 5 * 60 * 1000) != 0)
         fail(L"The bundled components failed to load with your Python.\n\n"
-             L"A log was saved to %TEMP%\\SondeRcat_setup.log \u2014 "
+             L"A log was saved to %TEMP%\\Lailla_setup.log \u2014 "
              L"send it to the developer and this gets fixed fast.");
     logline("health check ok");
 
@@ -388,7 +388,7 @@ static DWORD WINAPI worker(LPVOID arg)
     if (!file_exists(pythonw)) wcscpy(pythonw, g_python);
     CoInitialize(NULL);
     make_shortcut(CSIDL_DESKTOPDIRECTORY, pythonw);
-    if (modern_ask(L"Start SondeR cat when Windows starts?",
+    if (modern_ask(L"Start Lailla when Windows starts?",
                    L"Your cat will appear on its own after every login."))
         make_shortcut(CSIDL_STARTUP, pythonw);
     CoUninitialize();
@@ -397,7 +397,7 @@ static DWORD WINAPI worker(LPVOID arg)
     status(L"Done! Launching your cat\u2026");
     bar(100);
     wchar_t args[MAX_PATH * 2];
-    _snwprintf(args, MAX_PATH * 2, L"\"%s\" \"%s\\sondercat.py\"",
+    _snwprintf(args, MAX_PATH * 2, L"\"%s\" \"%s\\main.py\"",
                pythonw, g_app);
     STARTUPINFOW si; PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof si); si.cb = sizeof si;
@@ -455,10 +455,10 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hp, PWSTR cl, int show)
 {
     wchar_t local[MAX_PATH], tmp[MAX_PATH], logp[MAX_PATH];
     GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
-    _snwprintf(g_dest, MAX_PATH, L"%s\\SondeRcat", local);
-    _snwprintf(g_app, MAX_PATH, L"%s\\sondercat", g_dest);
+    _snwprintf(g_dest, MAX_PATH, L"%s\\Lailla", local);
+    _snwprintf(g_app, MAX_PATH, L"%s\\lailla", g_dest);
     GetTempPathW(MAX_PATH, tmp);
-    _snwprintf(logp, MAX_PATH, L"%sSondeRcat_setup.log", tmp);
+    _snwprintf(logp, MAX_PATH, L"%sLailla_setup.log", tmp);
     g_log = _wfopen(logp, L"w");
 
     INITCOMMONCONTROLSEX icc = {sizeof icc, ICC_PROGRESS_CLASS};
@@ -472,7 +472,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hp, PWSTR cl, int show)
     WNDCLASSW wc = {0};
     wc.lpfnWndProc = wndproc;
     wc.hInstance = hInst;
-    wc.lpszClassName = L"SondeRcatSetup";
+    wc.lpszClassName = L"LaillaSetup";
     wc.hbrBackground = g_bg;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
     wc.hIcon = LoadIconW(hInst, MAKEINTRESOURCEW(1));
@@ -480,7 +480,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hp, PWSTR cl, int show)
 
     int W = SC(460), H = SC(320);
     RECT scr; SystemParametersInfoW(SPI_GETWORKAREA, 0, &scr, 0);
-    g_wnd = CreateWindowExW(0, wc.lpszClassName, L"SondeR cat Setup",
+    g_wnd = CreateWindowExW(0, wc.lpszClassName, L"Lailla Setup",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         (scr.right - W) / 2, (scr.bottom - H) / 2, W, H,
         NULL, NULL, hInst, NULL);
@@ -502,7 +502,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hp, PWSTR cl, int show)
     SendMessageW(ico, STM_SETICON,
                  (WPARAM)LoadImageW(hInst, MAKEINTRESOURCEW(1), IMAGE_ICON,
                                     icosz, icosz, 0), 0);
-    g_title = CreateWindowExW(0, L"STATIC", L"SondeR cat",
+    g_title = CreateWindowExW(0, L"STATIC", L"Lailla",
         WS_CHILD | WS_VISIBLE | SS_CENTER,
         0, SC(128), cw, SC(38), g_wnd, NULL, hInst, NULL);
     SendMessageW(g_title, WM_SETFONT, (WPARAM)g_font_big, TRUE);

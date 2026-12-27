@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-#  /\_/\    SondeR cat installer (Linux — all major distros)
+#  /\_/\    Lailla installer (Linux — all major distros)
 # ( o.o )   venv + deps + system-library check + menu entry + launch
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 
 echo
-echo "   /\\_/\\     SondeR cat installer"
+echo "   /\\_/\\     Lailla installer"
 echo "  ( o.o )    ====================="
 echo
 
-if [ ! -f "$DIR/sondercat.py" ]; then
-    echo "[!] Can't find sondercat.py next to this installer."
+if [ ! -f "$DIR/main.py" ]; then
+    echo "[!] Can't find main.py next to this installer."
     echo "    Extract the whole download, then run ./install.sh from inside it."
     exit 1
 fi
@@ -78,7 +78,7 @@ fi
 if [ -n "$MISSING" ]; then
     echo "    Missing:$MISSING"
     CMD="$(syslibs_cmd)"
-    if [ -n "$CMD" ] && [ -t 0 ] && [ "${SONDER_CHECK_ONLY:-0}" != "1" ]; then
+    if [ -n "$CMD" ] && [ -t 0 ] && [ "${LAILLA_CHECK_ONLY:-0}" != "1" ]; then
         printf "    Install them now? [Y/n] "
         read -r yn
         case "$yn" in
@@ -108,42 +108,42 @@ esac
 command -v gnome-shell >/dev/null 2>&1 && \
     echo "    GNOME note: no system tray by default — right-click the CAT for the menu."
 
-if [ "${SONDER_CHECK_ONLY:-0}" = "1" ]; then
+if [ "${LAILLA_CHECK_ONLY:-0}" = "1" ]; then
     echo "(check-only mode: stopping before launch)"
     exit 0
 fi
 
 echo "[5/5] Creating launcher + app-menu entry..."
-cat > "$DIR/start_sondercat.sh" << EOS
+cat > "$DIR/start_lailla.sh" << EOS
 #!/usr/bin/env bash
 cd "\$(dirname "\$0")"
-exec "$DIR/.venv/bin/python" "$DIR/sondercat.py"
+exec "$DIR/.venv/bin/python" "$DIR/main.py"
 EOS
-chmod +x "$DIR/start_sondercat.sh"
+chmod +x "$DIR/start_lailla.sh"
 
 mkdir -p ~/.local/share/applications
-cat > ~/.local/share/applications/sondercat.desktop << EOS
+cat > ~/.local/share/applications/lailla.desktop << EOS
 [Desktop Entry]
 Type=Application
-Name=SondeR cat
+Name=Lailla
 Comment=A pixel cat for your desktop
-Exec=$DIR/start_sondercat.sh
+Exec=$DIR/start_lailla.sh
 Path=$DIR
 Terminal=false
 Categories=Utility;
 EOS
 
 if [ -t 0 ]; then
-    printf "Start SondeR cat automatically at login? [y/N] "
+    printf "Start Lailla automatically at login? [y/N] "
     read -r yn
     case "$yn" in
         [Yy]*) mkdir -p ~/.config/autostart
-               cp ~/.local/share/applications/sondercat.desktop ~/.config/autostart/
+               cp ~/.local/share/applications/lailla.desktop ~/.config/autostart/
                echo "Autostart enabled." ;;
     esac
 fi
 
 echo
 echo "All done! Launching your cat..."
-nohup "$DIR/.venv/bin/python" "$DIR/sondercat.py" >/dev/null 2>&1 &
+nohup "$DIR/.venv/bin/python" "$DIR/main.py" >/dev/null 2>&1 &
 echo "Quit any time: right-click the cat. Relaunch from your app menu."

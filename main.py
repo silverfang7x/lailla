@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SondeR cat v2 — pixel cats that live on your desktop. Windows + Linux.
+Lailla v2 — pixel cats that live on your desktop. Windows + Linux.
 
 What's new in v2:
   * buttery-smooth animation (25 fps, time-based frames, sub-pixel movement)
@@ -15,7 +15,7 @@ Everything else from v1: eye tracking, cursor hunting, kneading, overheat,
 scroll paper play, naps, petting, mochi drag + wobble, startle, peek mode
 during fullscreen video, stretch reminders, Pomodoro, AI-agent reactions.
 
-Run:  python sondercat.py       Quit: right-click a cat -> Quit
+Run:  python main.py       Quit: right-click a cat -> Quit
 """
 
 import json
@@ -30,7 +30,7 @@ import time
 import traceback
 from collections import deque
 
-ERROR_LOG = os.path.join(os.path.expanduser("~"), "sondercat_error.log")
+ERROR_LOG = os.path.join(os.path.expanduser("~"), "lailla_error.log")
 
 
 def _fatal(title, details):
@@ -48,7 +48,7 @@ def _fatal(title, details):
             ctypes.windll.user32.MessageBoxW(
                 0, f"{title}\n\n{details[-900:]}\n\n"
                    f"Full details saved to:\n{ERROR_LOG}",
-                "SondeR cat couldn't start", 0x10)
+                "Lailla couldn't start", 0x10)
             shown = True
         except Exception:
             pass
@@ -110,7 +110,7 @@ def _linux_preflight_warn():
                    if ctypes.util.find_library(n) is None]
         if missing:
             sys.stderr.write(
-                "[SondeR cat] Heads-up: system libraries possibly missing: "
+                "[Lailla] Heads-up: system libraries possibly missing: "
                 + ", ".join(missing) + "\nIf the window fails to open, "
                 "install them:\n" + LINUX_DEPS_HINT + "\n")
     except Exception:
@@ -140,7 +140,7 @@ try:
     import sprites
 except Exception:
     _fatal("sprites.py is missing or broken.",
-           "sondercat.py and sprites.py must be in the same folder.\n"
+           "main.py and sprites.py must be in the same folder.\n"
            "Re-extract the whole zip, then run the installer again.\n\n"
            + traceback.format_exc())
     sys.exit(1)
@@ -169,12 +169,12 @@ def _detect_channel():
 
 APP_CHANNEL = _detect_channel()
 IS_STORE_BUILD = (APP_CHANNEL == "store")
-CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".sondercat.json")
-# Ko-fi donation page (0% fees on donations). Replace "verisonder" with your
+CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".lailla.json")
+# Ko-fi donation page (0% fees on donations). Replace with your own
 # Ko-fi username once your page is live: https://ko-fi.com/<username>
-KOFI_URL = "https://ko-fi.com/verisonder"
-AGENT_FILE = os.path.join(os.path.expanduser("~"), ".sondercat_agent")
-PID_PATH = os.path.join(os.path.expanduser("~"), ".sondercat_pid")
+KOFI_URL = "https://github.com/silverfang7x/lailla"
+AGENT_FILE = os.path.join(os.path.expanduser("~"), ".lailla_agent")
+PID_PATH = os.path.join(os.path.expanduser("~"), ".lailla_pid")
 
 TOP_MARGIN = 68
 TICK_MS = 16                    # ~60 fps for fluid breathing, wag, and mochi physics
@@ -303,7 +303,7 @@ def claim_single_instance():
     threading.Thread(target=_watch, daemon=True).start()
 
 
-CMD_PATH = os.path.join(os.path.expanduser("~"), ".sondercat_cmd")
+CMD_PATH = os.path.join(os.path.expanduser("~"), ".lailla_cmd")
 
 
 def _pid_alive(pid):
@@ -372,7 +372,7 @@ def _flag_autostart_shortcut():
     if sys.platform != "win32":
         return
     lnk = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows",
-                       "Start Menu", "Programs", "Startup", "SondeR cat.lnk")
+                       "Start Menu", "Programs", "Startup", "Lailla.lnk")
     if not os.path.exists(lnk):
         return
     ps = ("$w=New-Object -ComObject WScript.Shell;"
@@ -660,7 +660,7 @@ class WinCloser:
 
     NEVER_KILL = {"explorer.exe", "dwm.exe", "csrss.exe", "winlogon.exe",
                   "svchost.exe", "lsass.exe", "services.exe", "python.exe",
-                  "pythonw.exe", "sondercat.exe", "taskmgr.exe",
+                  "pythonw.exe", "Lailla.exe", "taskmgr.exe",
                   "searchhost.exe", "startmenuexperiencehost.exe",
                   "shellexperiencehost.exe", "sihost.exe", "ctfmon.exe"}
 
@@ -1466,7 +1466,7 @@ class SoundFX:
             blended = [int(tail[k] * (1.0 - k / xf) + head[k] * (k / xf))
                        for k in range(xf)]
             music = blended + music[xf:-xf]
-        self._paths["music"] = self._wav(music, "sonder_music.wav")
+        self._paths["music"] = self._wav(music, "lailla_music.wav")
         # --- pew: descending square laser + noise crackle ---
         pew = []
         n = int(self.SR * 0.13)
@@ -1478,7 +1478,7 @@ class SoundFX:
         for i in range(int(self.SR * 0.04)):                # crackle tail
             env = 1 - i / (self.SR * 0.04)
             pew.append(int(random.uniform(-1, 1) * 0.18 * env * 32767))
-        self._paths["shot"] = self._wav(pew, "sonder_shot.wav")
+        self._paths["shot"] = self._wav(pew, "lailla_shot.wav")
         # --- purr: REAL recorded cat purrs (royalty-free), shipped in
         # sounds/. Two variants: one for petting, one for sleeping.
         # If the sounds/ folder didn't reach this install (e.g. an update
@@ -1507,7 +1507,7 @@ class SoundFX:
             period = self.SR / (620 - 420 * t)
             s = 0.32 if (i % period) / period < 0.5 else -0.32
             bl.append(int(s * (1 - t) * 32767))
-        self._paths["hit"] = self._wav(bl, "sonder_hit.wav")
+        self._paths["hit"] = self._wav(bl, "lailla_hit.wav")
 
     def _heal_sounds(self, missing):
         """Re-download purr WAVs that didn't ship with this install. Runs on
@@ -1516,11 +1516,11 @@ class SoundFX:
         (the next petting/sleep purr will find it)."""
         import urllib.request
         base = ("https://raw.githubusercontent.com/"
-                "Verisonder/SondeR-Cat/main/sounds/")
+                "silverfang7x/lailla/main/sounds/")
         for key, fname, dest in missing:
             try:
                 req = urllib.request.Request(
-                    base + fname, headers={"User-Agent": "SondeRcat"})
+                    base + fname, headers={"User-Agent": "Lailla"})
                 with urllib.request.urlopen(req, timeout=25) as r:
                     data = r.read()
                 if not data:
@@ -1558,7 +1558,7 @@ class SoundFX:
         (Windows 11 fallback), then a typeless open as a last resort. The
         first type that works is cached in _pref_dev so later plays don't
         re-probe. Returns the alias, or None if nothing could open."""
-        alias = f"sonder_{key}"
+        alias = f"lailla_{key}"
         if alias in self._open_aliases:
             self._mci(f"close {alias}")
             self._open_aliases.discard(alias)
@@ -1617,7 +1617,7 @@ class SoundFX:
                         # the soundtrack keeps looping after the game ends.
                         with self._loop_lock:
                             if (alias in self._loop_aliases
-                                    and not (alias == "sonder_music"
+                                    and not (alias == "lailla_music"
                                              and not self._music_on)):
                                 self._mci(f"play {alias} from 0")
                 except Exception:
@@ -1694,7 +1694,7 @@ class SoundFX:
     def _stop(self, key):
         try:
             if self._is_win:
-                alias = f"sonder_{key}"
+                alias = f"lailla_{key}"
                 with self._loop_lock:
                     self._loop_aliases.discard(alias)
                 # stop AND close, unconditionally. `stop` alone doesn't
@@ -3623,7 +3623,7 @@ class CatArt:
 
     def apply_comnyang(self, skin_data, skin_id):
         """Build 9 independent part surfaces from a Comnyang JSON rig and
-        pack them into the active SondeR Cat atlas."""
+        pack them into the active Lailla atlas."""
         global _COMNYANG_MASKS
         import comnyang_rig
         if _COMNYANG_MASKS is None:
@@ -4253,7 +4253,7 @@ class Manager(QObject):
 
     def set_start_with_windows(self, enabled):
         import lailla_system
-        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sondercat.py")
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py")
         return lailla_system.set_startup_enabled(bool(enabled), script)
 
     def set_freq(self, key, val):
@@ -4611,7 +4611,7 @@ class Manager(QObject):
                 for name in ART_FILES:
                     req = urllib.request.Request(
                         self.UPDATE_BASE + name,
-                        headers={"User-Agent": "SondeRcat"})
+                        headers={"User-Agent": "Lailla"})
                     with urllib.request.urlopen(req, timeout=40) as r:
                         blobs[name] = r.read()
                 meta = json.loads(blobs["assets/cat/cat.json"].decode("utf-8"))
@@ -4650,7 +4650,7 @@ class Manager(QObject):
         the app. Small, overwritten each time — for tracking down 'the cat
         doesn't react to X' on a real PC."""
         now = time.time()
-        if not os.environ.get("SONDERCAT_DEBUG"):
+        if not os.environ.get("LAILLA_DEBUG"):
             return
         if now < getattr(self, "_dbg_next", 0):
             return
@@ -4830,10 +4830,10 @@ class Manager(QObject):
 
     # ------------------------------------------------------ self updater --
     UPDATE_BASE = ("https://raw.githubusercontent.com/"
-                   "Verisonder/SondeR-Cat/main/")
-    UPDATE_FILES = ["sondercat.py", "sprites.py", "sonder_agent.py",
+                   "silverfang7x/lailla/main/")
+    UPDATE_FILES = ["main.py", "sprites.py", "lailla_agent.py",
                     "ANIMATIONS.md", "README.md", "requirements.txt",
-                    "meow.wav", "sondercat_gray.ico",
+                    "meow.wav", "assets/lailla.ico",
                     "sounds/purr_pet.wav", "sounds/purr_sleep.wav"] + ART_FILES
 
     def _fetch(self, name):
@@ -4843,7 +4843,7 @@ class Manager(QObject):
             try:
                 req = urllib.request.Request(
                     self.UPDATE_BASE + name,
-                    headers={"User-Agent": "SondeRcat"})
+                    headers={"User-Agent": "Lailla"})
                 with urllib.request.urlopen(req, timeout=25) as r:
                     return r.read()
             except urllib.error.HTTPError as e:
@@ -4865,7 +4865,7 @@ class Manager(QObject):
 
     def _remote_version(self):
         import re
-        src = self._fetch("sondercat.py").decode("utf-8")
+        src = self._fetch("main.py").decode("utf-8")
         m = re.search(r'APP_VERSION = "([^"]+)"', src)
         return (m.group(1) if m else None), src
 
@@ -4930,7 +4930,7 @@ class Manager(QObject):
                 else f"v{APP_VERSION} refresh"
             if not manual:
                 # quiet startup probe: compare the two files that change
-                changed = main_bytes != self._local("sondercat.py")
+                changed = main_bytes != self._local("main.py")
                 if not changed:
                     try:
                         changed = (self._fetch("sprites.py")
@@ -4958,7 +4958,7 @@ class Manager(QObject):
                     else f"auto-updating to {label}… ⤓", 6))
             try:
                 # cheap verdict first: the two files every update touches
-                blobs = {"sondercat.py": main_bytes,
+                blobs = {"main.py": main_bytes,
                          "sprites.py": self._fetch("sprites.py")}
                 if all(blobs[n] == self._local(n) for n in blobs):
                     ui(lambda: self.say_primary(
@@ -4973,7 +4973,7 @@ class Manager(QObject):
                 ui(lambda: self.say_primary(
                     f"found {label}! downloading… ⤓", 8))
                 # validate BEFORE touching anything
-                compile(blobs["sondercat.py"], "sondercat.py", "exec")
+                compile(blobs["main.py"], "main.py", "exec")
                 ns = {"__file__": "sprites.py", "__name__": "sprites"}
                 exec(compile(blobs["sprites.py"], "sprites.py", "exec"), ns)
                 ok, msg = validate_sprites(ns)
@@ -5002,7 +5002,7 @@ class Manager(QObject):
     def _restart(self):
         save_config(self.cfg)
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                              "sondercat.py")
+                              "main.py")
         try:
             subprocess.Popen([sys.executable, script, "--restart"],
                              cwd=os.path.dirname(script))
@@ -5065,7 +5065,7 @@ class Manager(QObject):
         return os.path.abspath(sprites.__file__)
 
     def open_donate(self):
-        """Open the Ko-fi tip page in the browser — SondeR cat is free; this
+        """Open the Ko-fi tip page in the browser — Lailla is free; this
         is a fully optional way for happy users to chip in."""
         try:
             import webbrowser
@@ -5110,7 +5110,7 @@ class Manager(QObject):
                 self.say_primary("Animations reloaded! 🎨", 3)
         else:
             QMessageBox.warning(
-                None, "SondeR cat — animation edit rejected",
+                None, "Lailla — animation edit rejected",
                 "Your last edit to sprites.py has a problem, so I'm "
                 "keeping the previous art (nothing crashed!).\n\n"
                 f"Problem: {msg}\n\n"
@@ -7472,7 +7472,7 @@ class SkinEditorWindow(QWidget):
 
 class SettingsWindow(QWidget):
     """Every option of the right-click menu as a normal window (opened from
-    the menu, or by clicking the SondeR cat shortcut). It is built FROM the
+    the menu, or by clicking the Lailla shortcut). It is built FROM the
     menu, so the two can never drift apart: each section is one of the
     menu's submenus, check marks become switches, choice lists become
     radio buttons and commands become buttons."""
@@ -8248,7 +8248,7 @@ class CatWindow(QWidget):
             "The cats watch this file:\n\n  " + AGENT_FILE + "\n\n"
             'Write "working|Label" while an agent runs and "done|Label" when '
             "it finishes.\n\nEasiest ways:\n"
-            "  • python sonder_agent.py run \"Codex\" -- codex <args>\n"
+            "  • python lailla_agent.py run \"Codex\" -- codex <args>\n"
             "  • Claude Code hooks (snippet in README.md)\n"
             "  • Test it right now from this menu!")
 
@@ -8882,8 +8882,8 @@ class CatWindow(QWidget):
     # ------------------------------------------------------------- peeking --
     def _log_event(self, text):
         """Why the cat hid / fell asleep (events.log). Off in releases;
-        set SONDERCAT_DEBUG=1 to turn it on."""
-        if not os.environ.get("SONDERCAT_DEBUG"):
+        set LAILLA_DEBUG=1 to turn it on."""
+        if not os.environ.get("LAILLA_DEBUG"):
             return
         try:
             path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -8943,7 +8943,7 @@ class CatWindow(QWidget):
                 elif best is None or t < best[1][1]:
                     best = (hwnd, (l, t, r, b))
                 log.append(f"  {hwnd} l={l} t={t} r={r} b={b} {why or 'ok'}")
-            if os.environ.get("SONDERCAT_DEBUG"):
+            if os.environ.get("LAILLA_DEBUG"):
                 try:
                     with open(os.path.join(os.path.dirname(os.path.abspath(
                             __file__)), "drop_debug.log"), "w",
@@ -9575,7 +9575,7 @@ class CatWindow(QWidget):
                     cls = ctypes.create_unicode_buffer(64)
                     u.GetClassNameW(hwnd, cls, 64)
                     if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd",
-                                     "SondeRcatSetup"):
+                                     "LaillaSetup"):
                         return True
                     if self._win_cloaked(hwnd):
                         return True          # ghost: not really on screen
@@ -11464,6 +11464,6 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception:
-        _fatal("SondeR cat crashed while starting.",
+        _fatal("Lailla crashed while starting.",
                traceback.format_exc())
         sys.exit(1)

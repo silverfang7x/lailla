@@ -557,8 +557,8 @@ class LaillaSettingsWindow(QWidget):
             if m is not None and hasattr(m, "CAT_ART"):
                 self._mod = m
             else:
-                import sondercat
-                self._mod = sondercat
+                import main
+                self._mod = main
         return self._mod
 
     def _cat(self):
