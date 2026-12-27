@@ -4492,27 +4492,74 @@ class Manager(QObject):
             c.update()
         self._make_tray()
 
+    def import_skin_from_path(self, path):
+        """Import a skin .json (either 9-part rigged cat or palette skin) from disk."""
+        import shutil
+        with open(path, "r", encoding="utf-8") as fp:
+            data = json.load(fp)
+        if not isinstance(data, dict):
+            raise ValueError(
+                "Expected a JSON object containing either:\n"
+                "• A 9-part rigged cat (pattern_json, preset.pattern, or head/body arrays), or\n"
+                "• A palette skin (a 'colors' object)."
+            )
+
+        preset = data.get("preset") if isinstance(data.get("preset"), dict) else {}
+        is_rigged = (
+            "pattern_json" in data
+            or "pattern_json" in preset
+            or ("pattern" in preset and isinstance(preset.get("pattern"), (dict, str)))
+            or (isinstance(data.get("head"), list) and isinstance(data.get("body"), list))
+            or (isinstance(preset.get("head"), list) and isinstance(preset.get("body"), list))
+        )
+        is_palette = isinstance(data.get("colors"), dict)
+
+        if is_rigged:
+            cm_dir = lailla_paths.ensure_comnyang_dir()
+            fname = os.path.basename(path)
+            dest = os.path.join(cm_dir, fname)
+            if os.path.abspath(path) != os.path.abspath(dest):
+                shutil.copy2(path, dest)
+            sid = "cm:" + os.path.splitext(fname)[0]
+            display_name = str(
+                data.get("name") or data.get("cat_name")
+                or preset.get("name") or os.path.splitext(fname)[0]
+            ).strip()
+            self.set_skin(sid)
+            if getattr(self, "_skin_editor", None) is not None:
+                self._skin_editor.refresh_presets()
+            if getattr(self, "_settings", None) is not None:
+                self._settings.rebuild()
+            self.say_primary(f"imported {display_name}.", 3.0)
+            return sid, display_name, "rigged"
+
+        if is_palette:
+            if not data.get("name"):
+                data["name"] = os.path.splitext(os.path.basename(path))[0].replace("_", " ").title()
+            sid, _dest = save_skin_file(data)
+            self.set_skin(sid)
+            if getattr(self, "_skin_editor", None) is not None:
+                self._skin_editor.refresh_presets()
+            if getattr(self, "_settings", None) is not None:
+                self._settings.rebuild()
+            self.say_primary(f"imported {data['name']}.", 3.0)
+            return sid, data["name"], "palette"
+
+        raise ValueError(
+            "Unrecognized skin JSON format. Supported formats:\n"
+            "• 9-part rigged cat: contains 'pattern_json', 'preset.pattern', or 'head' & 'body' arrays.\n"
+            "• Palette skin: contains a 'colors' object."
+        )
+
     def import_skin(self):
-        """Open a file picker to import a skin .json into skins/ live."""
+        """Open a file picker to import a rigged or palette skin .json live."""
         from PySide6.QtWidgets import QFileDialog, QMessageBox
         path, _ = QFileDialog.getOpenFileName(
             None, "Import Skin JSON", "", "Skin files (*.json)")
         if not path:
             return
         try:
-            with open(path, "r", encoding="utf-8") as fp:
-                data = json.load(fp)
-            if not isinstance(data, dict) or not isinstance(data.get("colors"), dict):
-                raise ValueError("JSON must include a 'colors' object.")
-            if not data.get("name"):
-                data["name"] = os.path.splitext(os.path.basename(path))[0].replace("_", " ").title()
-            sid, dest = save_skin_file(data)
-            self.set_skin(sid)
-            if getattr(self, "_skin_editor", None) is not None:
-                self._skin_editor.refresh_presets()
-            if getattr(self, "_settings", None) is not None:
-                self._settings.rebuild()
-            self.say_primary(f"Imported {data['name']}! 🎨", 3.5)
+            self.import_skin_from_path(path)
         except Exception as e:
             QMessageBox.warning(None, "Import Skin failed",
                                 f"Couldn't import skin:\n{e}")
