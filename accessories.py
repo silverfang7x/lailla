@@ -728,16 +728,21 @@ def _get_scaled_pixmap(slot: str, variant_id: str, flip: bool, tw: int, th: int)
 # ---------------------------------------------------------------------------
 # Returns normalized coordinates relative to the drawn sprite rect (x, y, w, h):
 #   (cx, crown_y, eye_y, head_w_frac, hp_y_frac)
-def _head_anchor(rig_kind: str, flip: bool) -> Tuple[float, float, float, float, float]:
+def _head_anchor(rig_kind: str, flip: bool, sleeping: bool = False) -> Tuple[float, float, float, float, float]:
     if rig_kind == "comnyang":
-        # 42x44 canvas: eyes at y=15..19 (center 17.5), headband shifted up 2px to y=9.2
+        # 42x44 canvas: Comnyang cats sleep sitting upright, so keep upright anchor
         cx = (42.0 - 21.5) / 42.0 if flip else 21.5 / 42.0
         return cx, 10.5 / 44.0, 17.5 / 44.0, 0.56, 9.2 / 44.0
     if rig_kind == "side_walk":
         # 30x26 canvas: round head on the right (x=15..26, cx=20.5, headband shifted up ~2px)
         cx = (30.0 - 20.5) / 30.0 if flip else 20.5 / 30.0
         return cx, 5.5 / 26.0, 8.8 / 26.0, 0.44, 3.4 / 26.0
-    # Built-in zone-mapped 32x32 canvas: head=[4,4,24,17], headband shifted up 2px to y=5.6
+    if sleeping:
+        # Built-in 32x32 sleep sprite curls down (bbox y=13..29 vs sit_a y=3..29)
+        # Resting head sits lower and slightly left.
+        cx = (32.0 - 11.0) / 32.0 if flip else 11.0 / 32.0
+        return cx, 16.0 / 32.0, 20.6 / 32.0, 0.56, 15.2 / 32.0
+    # Built-in zone-mapped 32x32 standing/sitting canvas
     cx = (32.0 - 14.5) / 32.0 if flip else 14.5 / 32.0
     return cx, 6.8 / 32.0, 12.5 / 32.0, 0.62, 5.6 / 32.0
 
@@ -764,9 +769,9 @@ def draw_accessories(
         if not any(v and v != "none" for v in (headwear, eyewear, headphones)):
             return
 
-        cx_f, crown_f, eye_f, hw_f, hp_f = _head_anchor(rig_kind, flip)
+        cx_f, crown_f, eye_f, hw_f, hp_f = _head_anchor(rig_kind, flip, sleeping=sleeping)
         head_cx = x + w * cx_f
-        pose_dy = (h * 0.06 if sleeping else 0.0) + (h * 0.04 if peeking else 0.0)
+        pose_dy = h * 0.04 if peeking else 0.0
         crown_y = y + h * crown_f + bob_px + pose_dy
         hp_top_y = y + h * hp_f + bob_px + pose_dy
         eye_y = y + h * eye_f + bob_px + pose_dy

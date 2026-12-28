@@ -10374,6 +10374,9 @@ class CatWindow(QWidget):
         self.perch_asleep = False
         self.perch_hwnd = None
         self.perch_pending = None
+        self._perch_watch_timer = QTimer(self)
+        self._perch_watch_timer.timeout.connect(self._fast_perch_watch)
+        self._perch_watch_timer.start(100)
         if go_home and self.perch_home is not None:
             self._glide_to(self.perch_home, speed=300)
         self.perch_home = None
@@ -10392,7 +10395,7 @@ class CatWindow(QWidget):
         if self.perch_pending is not None and self.glide_target is None:
             self.perch_hwnd = self.perch_pending
             self.perch_pending = None
-            self.perch_until = now + random.uniform(90, 240)
+            self.perch_until = now + random.uniform(25, 60)
             self._shake_strikes = 0
             self._cover_miss = 0
             nap_chance = self.mgr.cfg["global"].get(
@@ -10416,45 +10419,15 @@ class CatWindow(QWidget):
         if self.perch_hwnd is None:
             return
         q = self._perch_query(self.perch_hwnd)
-        if q == "gone":
-            self._perch_miss += 1
-            if self._perch_miss < 3:
-                return                      # transient hiccup: hold on
-        else:
-            self._perch_miss = 0
-        if q == "gone" or q == "maximized":
-            self._fall_off(now)              # dropped! (closed / maximized)
-            return
-        if q == "minimized":
-            self._end_perch(go_home=False)
-            # walk down to the bottom of the screen and settle for a nap
-            try:
-                g = self._ground_point()
-                if abs(g.y() - self.y()) > 4:
-                    self._glide_to(g, speed=300)
-            except Exception:
-                pass
-            self.sleep_at = now               # doze off once settled
-            lo, hi = self.mgr.perch_interval()
-            self.next_perch_try = now + random.uniform(lo, hi)
+        if q in ("gone", "maximized", "minimized"):
+            self._fall_off(now)              # instant drop + parachute
             return
         _, (l, t, r, b) = q
-        if self._perch_covered(l, t, r, b):
-            self._cover_miss += 1
-            if self._cover_miss > 22:        # ~0.7s: not just a menu popup
-                self._end_perch(go_home=False)
-                try:
-                    g = self._ground_point()
-                    if abs(g.y() - self.y()) > 4:
-                        self._glide_to(g, speed=300)
-                except Exception:
-                    pass
-                self.sleep_at = now
-                lo, hi = self.mgr.perch_interval()
-                self.next_perch_try = now + random.uniform(lo, hi)
-                return
-        else:
-            self._cover_miss = 0
+        # Drop only if the window loses headroom above its top edge
+        if t < 50:
+            self._fall_off(now)
+            return
+        self._cover_miss = 0
         if self.glide_target is not None and not self.dragging:
             return                     # walking/flying off: don't pin it here
         x = max(l + 6, min(l + self.perch_offx, r - self.width() - 6))
@@ -10492,6 +10465,29 @@ class CatWindow(QWidget):
             self._end_perch(go_home=True)
             lo, hi = self.mgr.perch_interval()
             self.next_perch_try = now + random.uniform(lo, hi)
+
+    def _fast_perch_watch(self):
+        """Lightweight 100ms single-hwnd watcher so closing, minimizing,
+        maximizing, or moving a perched window reacts within ~0.1s."""
+        hwnd = self.perch_hwnd
+        if hwnd is None:
+            return
+        now = time.time()
+        q = self._perch_query(hwnd)
+        if q in ("gone", "maximized", "minimized"):
+            self._fall_off(now)
+            return
+        _, (l, t, r, b) = q
+        if t < 50:
+            self._fall_off(now)
+            return
+        if self.glide_target is not None and not self.dragging:
+            return
+        x = max(l + 6, min(l + self.perch_offx, r - self.width() - 6))
+        y = t - self._feet_offset()
+        if (x, y) != (self.x(), self.y()):
+            self.move(x, y)
+            self._sync_float()
 
     # -------------------------------------------------------------- render --
     def _frame_name(self):
@@ -11525,6 +11521,14 @@ class CatWindow(QWidget):
         else:
             self._torch_px = None
         p.restore()
+        # Draw parachute canopy on BOTH built-in and custom Lailla_skins (comnyang) cats
+        if (getattr(self, "_parachute", False)
+                and (self.glide_target is not None or getattr(self, "_falling", False))
+                and not self.dragging):
+            try:
+                self._draw_parachute(p, now)
+            except Exception:
+                pass
 
     def _paint_art_paper(self, p, now, f, flip, x, y, sx, sy):
         """The paper strip keeps unspooling below the drawn one as you
