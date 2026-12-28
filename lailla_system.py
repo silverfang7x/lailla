@@ -161,7 +161,18 @@ class CPUMonitor:
 
 
 def get_battery_status() -> tuple[bool, bool, int]:
-    """Return (has_battery, on_ac_power, percent)."""
+    """Return (has_battery, on_ac_power, percent).
+
+    Uses psutil.sensors_battery() when available with a safe fallback to
+    Windows GetSystemPowerStatus.
+    """
+    try:
+        import psutil
+        bat = psutil.sensors_battery()
+        if bat is not None:
+            return True, bool(bat.power_plugged), int(round(bat.percent))
+    except Exception:
+        pass
     if sys.platform != "win32":
         return False, True, 100
     try:
@@ -177,9 +188,46 @@ def get_battery_status() -> tuple[bool, bool, int]:
 
 
 def is_late_night() -> bool:
-    """True between 1:00 AM and 4:59 AM local time."""
+    """True between 12:00 AM and 5:59 AM local time."""
     h = datetime.datetime.now().hour
-    return 1 <= h < 5
+    return 0 <= h < 6
+
+
+def in_hour_window(start_hour: int, end_hour: int = 6, now_hour: int | None = None) -> bool:
+    """Return True if now_hour falls inside [start_hour, end_hour) wrapping midnight."""
+    h = datetime.datetime.now().hour if now_hour is None else int(now_hour) % 24
+    s = int(start_hour) % 24
+    e = int(end_hour) % 24
+    if s == e:
+        return True
+    if s < e:
+        return s <= h < e
+    return h >= s or h < e
+
+
+def has_headphones_connected() -> bool:
+    """Best-effort check whether wired or Bluetooth headphones/earphones are active on Windows.
+
+    Safe and defensive: always returns False on error or non-Windows.
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        import subprocess
+        ps = (
+            "Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue "
+            "| Where-Object { $_.FriendlyName -match 'Headphone|Headset|Earphone|Earbud|Buds|AirPod|Pods|Bluetooth|USB Audio|WH-|WF-' } "
+            "| Select-Object -First 1 -ExpandProperty FriendlyName"
+        )
+        out = subprocess.check_output(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
+            timeout=2.5,
+            stderr=subprocess.DEVNULL,
+            creationflags=0x08000000,  # CREATE_NO_WINDOW
+        ).decode("utf-8", errors="ignore").strip()
+        return bool(out)
+    except Exception:
+        return False
 
 
 def is_startup_enabled() -> bool:

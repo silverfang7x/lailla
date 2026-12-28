@@ -34,6 +34,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -41,6 +42,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QListWidget,
+    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -739,6 +741,40 @@ class LaillaSettingsWindow(QWidget):
         sz_lay.addWidget(self._size_pills)
         lay.addWidget(sz_card)
 
+        # Accessories (universal 3-slot pixel overlays)
+        import accessories
+        g = self.mgr.cfg["global"]
+        self._acc_cards = {"headphones": {}, "headwear": {}, "eyewear": {}}
+        acc_card, acc_lay = _make_card(
+            "Accessories",
+            "Mix and match pixel headphones, hats, and eyewear across every cat.",
+        )
+        r_rand, _ = _make_toggle_row(
+            "Randomize occasionally",
+            "Switch up Lailla's outfit every ~8 minutes while awake.",
+            bool(g.get("accessory_randomize", False)),
+            lambda _v: self.mgr.toggle_accessory_randomize(),
+        )
+        acc_lay.addWidget(r_rand)
+
+        for slot in ("headphones", "headwear", "eyewear"):
+            sl_lbl = QLabel(accessories.SLOT_LABELS[slot])
+            sl_lbl.setStyleSheet(f"font-size:12px; font-weight:600; color:{TEXT}; margin-top:6px;")
+            acc_lay.addWidget(sl_lbl)
+            cur_vid = g.get(accessories.SLOT_CONFIG_KEYS[slot], "none")
+            sg = QGridLayout()
+            sg.setSpacing(8)
+            for idx, (vid, vlabel) in enumerate(accessories.SLOT_OPTIONS[slot]):
+                pm = accessories.render_preview(slot, vid, size=40)
+                card = SkinCard(vid, vlabel, "", pm, active=(vid == cur_vid))
+                card.clicked.connect(
+                    lambda chosen_vid, s_key=slot: self._on_accessory_clicked(s_key, chosen_vid)
+                )
+                self._acc_cards[slot][vid] = card
+                sg.addWidget(card, idx // 4, idx % 4)
+            acc_lay.addLayout(sg)
+        lay.addWidget(acc_card)
+
         # Section 1: Custom JSON Cats (from Lailla_skins/)
         cm_list = mod.list_all_comnyang_skins()
         cm_card, cm_lay = _make_card(
@@ -837,6 +873,53 @@ class LaillaSettingsWindow(QWidget):
         self._refresh_sb_pic()
         self._refresh_user_pfp()
 
+    def _on_accessory_clicked(self, slot: str, vid: str):
+        self.mgr.set_accessory(slot, vid)
+        self.refresh_accessories_ui()
+
+    def refresh_accessories_ui(self):
+        """Sync Wardrobe accessory card highlights with active ~/.lailla.json state."""
+        import accessories
+        g = self.mgr.cfg["global"]
+        for slot, cards in getattr(self, "_acc_cards", {}).items():
+            cur_vid = g.get(accessories.SLOT_CONFIG_KEYS[slot], "none")
+            for k, card in cards.items():
+                card.set_active(k == cur_vid)
+
+    def _on_save_quotes(self):
+        ed = getattr(self, "_quotes_edit", None)
+        if ed is None:
+            return
+        lines = ed.toPlainText().splitlines()
+        self.mgr.set_custom_quotes(lines)
+        c = self._cat()
+        if c is not None:
+            c.say("saved your quotes!", 2.5)
+
+    def _on_nightcap_start_changed(self, _idx: int):
+        cb = getattr(self, "_nc_start_cb", None)
+        if cb is None:
+            return
+        hr = cb.currentData()
+        if hr is not None:
+            self.mgr.set_nightcap_start_hour(int(hr))
+
+    def _on_nightcap_style_changed(self, _idx: int):
+        cb = getattr(self, "_nc_style_cb", None)
+        if cb is None:
+            return
+        vid = cb.currentData()
+        if vid is not None:
+            self.mgr.set_nightcap_style(str(vid))
+
+    def _on_typing_glasses_style_changed(self, _idx: int):
+        cb = getattr(self, "_tg_style_cb", None)
+        if cb is None:
+            return
+        vid = cb.currentData()
+        if vid is not None:
+            self.mgr.set_typing_glasses_style(str(vid))
+
     # ------------------------------------------------------------ Behavior ----
     def _build_behavior_page(self) -> QWidget:
         g = self.mgr.cfg["global"]
@@ -911,12 +994,182 @@ class LaillaSettingsWindow(QWidget):
         au_lay.addLayout(vrow)
         lay.addWidget(au_card)
 
-        fc_card, fc_lay = _make_card("Focus and Reminders", "Quick Pomodoro timer and gentle stretch breaks.")
+        cb_card, cb_lay = _make_card(
+            "Behaviors",
+            "Context-aware reactions saved to ~/.lailla.json. Never steals focus.",
+        )
+        mm_lbl = QLabel("Music Mode")
+        mm_lbl.setStyleSheet(f"font-size:13px; font-weight:500; color:{TEXT};")
+        cb_lay.addWidget(mm_lbl)
+        mm_desc = QLabel("Equips Studio Obsidian-Sage headphones (or your selected pair), subtle head-bob rhythm, and floating pixel notes.")
+        mm_desc.setObjectName("muted")
+        mm_desc.setWordWrap(True)
+        cb_lay.addWidget(mm_desc)
+        mm_pills = SegmentedPills(
+            [
+                ("Auto (Any Audio)", "auto"),
+                ("Headphones Only", "headphones"),
+                ("Always On", "always"),
+                ("Off", "off"),
+            ],
+            value=str(g.get("music_mode_setting", "auto")),
+        )
+        mm_pills.changed.connect(lambda v: self.mgr.set_music_mode_setting(v))
+        cb_lay.addWidget(mm_pills)
+
+        r_code, _ = _make_toggle_row(
+            "Coding / Typing Mode",
+            "Adds a subtle paw-tap rhythm while you type.",
+            bool(g.get("coding_mode", True)),
+            lambda _v: self.mgr.toggle_coding_mode(),
+        )
+        import accessories
+        tg_lbl = QLabel("Typing Glasses")
+        tg_lbl.setStyleSheet(f"font-size:13px; font-weight:500; color:{TEXT}; margin-top:4px;")
+        cb_lay.addWidget(tg_lbl)
+        tg_pills = SegmentedPills(
+            [("Auto on Typing", "auto"), ("Always On", "always"), ("Off", "off")],
+            value=str(g.get("typing_glasses_mode", "auto")),
+        )
+        tg_pills.changed.connect(lambda v: self.mgr.set_typing_glasses_mode(v))
+        cb_lay.addWidget(tg_pills)
+
+        tgs_row = QHBoxLayout()
+        tgs_row.setContentsMargins(0, 2, 0, 2)
+        tgs_row.setSpacing(12)
+        tgs_lbl = QLabel("Typing glasses style")
+        tgs_lbl.setStyleSheet(f"font-size:12px; font-weight:500; color:{TEXT};")
+        self._tg_style_cb = QComboBox()
+        for vid, vlabel in accessories.EYEWEAR:
+            if vid != "none":
+                self._tg_style_cb.addItem(vlabel, vid)
+        self._tg_style_cb.setStyleSheet(
+            f"background:{CARD}; color:{TEXT}; border:1px solid {BORDER}; "
+            f"border-radius:8px; padding:4px 10px; font-size:12px;"
+        )
+        cur_tgs = str(g.get("typing_glasses_style", "round_glasses"))
+        self._tg_style_cb.setCurrentIndex(max(0, self._tg_style_cb.findData(cur_tgs)))
+        self._tg_style_cb.currentIndexChanged.connect(self._on_typing_glasses_style_changed)
+        tgs_row.addWidget(tgs_lbl)
+        tgs_row.addWidget(self._tg_style_cb, 1)
+
+        r_ln, _ = _make_toggle_row(
+            "Late-Night Mode",
+            "Increases yawn frequency and enables scheduled Sleep Cap hours.",
+            bool(g.get("late_night_mode", True)),
+            lambda _v: self.mgr.toggle_late_night(),
+        )
+        nc_row = QHBoxLayout()
+        nc_row.setContentsMargins(0, 4, 0, 2)
+        nc_row.setSpacing(12)
+        nc_lbl = QLabel("Nightcap start time (ends 6:00 AM)")
+        nc_lbl.setStyleSheet(f"font-size:12px; font-weight:500; color:{TEXT};")
+        self._nc_start_cb = QComboBox()
+        for hr in (21, 22, 23, 0, 1, 2):
+            ampm = "AM" if hr < 12 else "PM"
+            h12 = 12 if (hr % 12 == 0) else (hr % 12)
+            self._nc_start_cb.addItem(f"{hr:02d}:00 ({h12}:00 {ampm})", hr)
+        self._nc_start_cb.setStyleSheet(
+            f"background:{CARD}; color:{TEXT}; border:1px solid {BORDER}; "
+            f"border-radius:8px; padding:4px 10px; font-size:12px;"
+        )
+        cur_nc_h = int(g.get("nightcap_start_hour", 23))
+        self._nc_start_cb.setCurrentIndex(max(0, self._nc_start_cb.findData(cur_nc_h)))
+        self._nc_start_cb.currentIndexChanged.connect(self._on_nightcap_start_changed)
+        nc_row.addWidget(nc_lbl)
+        nc_row.addWidget(self._nc_start_cb, 1)
+
+        ncs_row = QHBoxLayout()
+        ncs_row.setContentsMargins(0, 2, 0, 2)
+        ncs_row.setSpacing(12)
+        ncs_lbl = QLabel("Sleep cap style")
+        ncs_lbl.setStyleSheet(f"font-size:12px; font-weight:500; color:{TEXT};")
+        self._nc_style_cb = QComboBox()
+        for vid, vlabel in accessories.SLEEP_CAPS:
+            self._nc_style_cb.addItem(vlabel, vid)
+        self._nc_style_cb.setStyleSheet(
+            f"background:{CARD}; color:{TEXT}; border:1px solid {BORDER}; "
+            f"border-radius:8px; padding:4px 10px; font-size:12px;"
+        )
+        cur_ncs = str(g.get("nightcap_style", "nightcap"))
+        self._nc_style_cb.setCurrentIndex(max(0, self._nc_style_cb.findData(cur_ncs)))
+        self._nc_style_cb.currentIndexChanged.connect(self._on_nightcap_style_changed)
+        ncs_row.addWidget(ncs_lbl)
+        ncs_row.addWidget(self._nc_style_cb, 1)
+
+        r_nc_sleep, _ = _make_toggle_row(
+            "Wear nightcap when sleeping",
+            "Only wear the selected Sleep Cap during night hours while actually sleeping.",
+            bool(g.get("nightcap_sleep_only", True)),
+            lambda _v: self.mgr.toggle_nightcap_sleep_only(),
+        )
+        r_bt, _ = _make_toggle_row(
+            "Battery Awareness",
+            "One-time sleepy reminder bubble below 20% when unplugged.",
+            bool(g.get("low_battery_nudge", True)),
+            lambda _v: self.mgr.toggle_low_battery(),
+        )
+        cb_lay.addWidget(r_code)
+        cb_lay.addLayout(tgs_row)
+        cb_lay.addWidget(r_ln)
+        cb_lay.addLayout(nc_row)
+        cb_lay.addLayout(ncs_row)
+        cb_lay.addWidget(r_nc_sleep)
+        cb_lay.addWidget(r_bt)
+        lay.addWidget(cb_card)
+
+        int_card, int_lay = _make_card(
+            "Interactive Desktop",
+            "Toggle petting hearts, edge peeking, and custom quotes.",
+        )
+        r_pet, _ = _make_toggle_row(
+            "Petting & Hearts",
+            "Show floating pixel hearts and happy squints when you pet Lailla.",
+            bool(g.get("petting_enabled", True)),
+            lambda _v: self.mgr.toggle_petting(),
+        )
+        r_peek, _ = _make_toggle_row(
+            "Edge Peeking",
+            "Occasionally tuck behind the screen edge while idle until hovered.",
+            bool(g.get("edge_peek", True)),
+            lambda _v: self.mgr.toggle_edge_peek(),
+        )
+        int_lay.addWidget(r_pet)
+        int_lay.addWidget(r_peek)
+
+        cq_lbl = QLabel("Custom Quotes (one per line)")
+        cq_lbl.setStyleSheet(f"font-size:12px; font-weight:600; color:{TEXT}; margin-top:6px;")
+        int_lay.addWidget(cq_lbl)
+        self._quotes_edit = QPlainTextEdit()
+        self._quotes_edit.setPlaceholderText("e.g.\nDrink some water!\nNice work today.\nTime for a quick stretch.")
+        self._quotes_edit.setPlainText("\n".join(str(x) for x in g.get("custom_quotes", [])))
+        self._quotes_edit.setFixedHeight(88)
+        self._quotes_edit.setStyleSheet(
+            f"background:{BG}; color:{TEXT}; border:1px solid {BORDER}; "
+            f"border-radius:8px; padding:8px; font-size:12px;"
+        )
+        int_lay.addWidget(self._quotes_edit)
+        cq_row = QHBoxLayout()
+        cq_save = QPushButton("Save Quotes")
+        cq_save.setObjectName("primary")
+        cq_save.clicked.connect(self._on_save_quotes)
+        cq_row.addWidget(cq_save)
+        cq_row.addStretch(1)
+        int_lay.addLayout(cq_row)
+        lay.addWidget(int_card)
+
+        fc_card, fc_lay = _make_card(
+            "Focus / Pomodoro Buddy",
+            "Study Glasses during focus; stretch & water reminder bubble on break.",
+        )
         prow = QHBoxLayout()
-        for lbl, mins, kind in (("25m Focus", 25, "focus"), ("50m Focus", 50, "focus"), ("5m Break", 5, "break")):
+        for lbl, f_m, b_m in (("25 / 5 min", 25, 5), ("50 / 10 min", 50, 10)):
             b = QPushButton(lbl)
-            b.clicked.connect(lambda _=False, m=mins, k=kind: self.mgr.start_pomodoro(m, k))
+            b.clicked.connect(lambda _=False, fm=f_m, bm=b_m: self.mgr.start_pomodoro_preset(fm, bm))
             prow.addWidget(b)
+        cus_b = QPushButton("Custom...")
+        cus_b.clicked.connect(lambda: self.mgr.prompt_custom_pomodoro())
+        prow.addWidget(cus_b)
         stop_b = QPushButton("Stop Timer")
         stop_b.clicked.connect(lambda: self.mgr.stop_pomodoro())
         prow.addWidget(stop_b)
@@ -977,8 +1230,15 @@ class LaillaSettingsWindow(QWidget):
         tr_btn = QPushButton("Give Treat")
         tr_btn.setObjectName("primary")
         tr_btn.clicked.connect(lambda: self.mgr.give_treat())
+        lz_btn = QPushButton("Laser Pointer (15s)")
+        lz_btn.setObjectName("primary")
+        lz_btn.clicked.connect(lambda: self.mgr.start_laser_pointer(15.0))
+        tp_btn = QPushButton("Test Perch Now")
+        tp_btn.clicked.connect(lambda: self.mgr.test_perch_now())
         toy_row.addWidget(wb_btn)
         toy_row.addWidget(tr_btn)
+        toy_row.addWidget(lz_btn)
+        toy_row.addWidget(tp_btn)
         toy_row.addStretch(1)
         pg_lay.addLayout(toy_row)
         pg_grid = QGridLayout()
@@ -998,7 +1258,7 @@ class LaillaSettingsWindow(QWidget):
 
         kb_card, kb_lay = _make_card("Shortcuts and Interactions")
         for key, desc in (
-            ("Click or rub head", "Pet Lailla for happy eyes, ear twitches, and a purr bounce"),
+            ("Click or rub head", "Pet Lailla for happy eyes, ear twitches, and floating hearts"),
             ("Click and drag", "Pick up and stretch Lailla with spring-back mochi physics"),
             ("Right-click cat or tray", "Quick menu for Skins, Deep Sleep, Hide, and Settings"),
             ("Ctrl + Shift + Alt + R", "Restart Lailla cleanly"),
@@ -1134,19 +1394,65 @@ class LaillaSettingsWindow(QWidget):
             bool(g.get("force_sleep", False)),
             lambda _v: self.mgr.toggle_force_sleep(),
         )
-        r_shorts, _ = _make_toggle_row(
+        r_shorts, self._shorts_switch = _make_toggle_row(
             "Anti-Shorts Guard",
-            "Gently steer away from YouTube Shorts (paused during sleep and Game Mode).",
-            bool(g.get("no_shorts", False)),
-            lambda _v: self.mgr.toggle_no_shorts(),
+            "Optional YouTube Shorts detector (never triggers during sleep or Game Mode).",
+            bool(g.get("no_shorts", False)) and g.get("no_shorts_mode", "off") != "off",
+            lambda _v: self._on_toggle_no_shorts(),
         )
         live_lay.addWidget(r_fs)
         live_lay.addWidget(r_slp)
         live_lay.addWidget(r_shorts)
+
+        sm_row = QHBoxLayout()
+        sm_row.setContentsMargins(0, 4, 0, 2)
+        sm_row.setSpacing(12)
+        sm_lbl = QLabel("Mode")
+        sm_lbl.setStyleSheet(f"font-size:13px; font-weight:500; color:{TEXT};")
+        self._shorts_mode_cb = QComboBox()
+        self._shorts_mode_cb.addItem("Off", "off")
+        self._shorts_mode_cb.addItem("Gentle Glare (speech bubble only)", "glare")
+        self._shorts_mode_cb.addItem("Strict (blocks Shorts)", "strict")
+        self._shorts_mode_cb.setStyleSheet(
+            f"background:{CARD}; color:{TEXT}; border:1px solid {BORDER}; "
+            f"border-radius:8px; padding:5px 10px; font-size:12px;"
+        )
+        cur_sm = str(g.get("no_shorts_mode", "off"))
+        if not g.get("no_shorts", False):
+            cur_sm = "off"
+        sm_idx = max(0, self._shorts_mode_cb.findData(cur_sm))
+        self._shorts_mode_cb.setCurrentIndex(sm_idx)
+        self._shorts_mode_cb.currentIndexChanged.connect(self._on_shorts_mode_changed)
+        sm_row.addWidget(sm_lbl)
+        sm_row.addWidget(self._shorts_mode_cb, 1)
+        live_lay.addLayout(sm_row)
         lay.addWidget(live_card)
 
         lay.addStretch(1)
         return _wrap_scroll(page)
+
+    def _on_toggle_no_shorts(self):
+        self.mgr.toggle_no_shorts()
+        g = self.mgr.cfg["global"]
+        cb = getattr(self, "_shorts_mode_cb", None)
+        if cb is not None:
+            mode = str(g.get("no_shorts_mode", "off")) if g.get("no_shorts", False) else "off"
+            idx = max(0, cb.findData(mode))
+            cb.blockSignals(True)
+            cb.setCurrentIndex(idx)
+            cb.blockSignals(False)
+
+    def _on_shorts_mode_changed(self, _idx: int):
+        cb = getattr(self, "_shorts_mode_cb", None)
+        if cb is None:
+            return
+        mode = str(cb.currentData() or "off")
+        self.mgr.set_no_shorts_mode(mode)
+        sw = getattr(self, "_shorts_switch", None)
+        if sw is not None:
+            sw.blockSignals(True)
+            sw.setChecked(mode != "off")
+            sw.blockSignals(False)
 
     # --------------------------------------------------------------- About ----
     def _build_about_page(self) -> QWidget:

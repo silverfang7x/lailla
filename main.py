@@ -18,7 +18,9 @@ during fullscreen video, stretch reminders, Pomodoro, AI-agent reactions.
 Run:  python main.py       Quit: right-click a cat -> Quit
 """
 
+import faulthandler
 import json
+import threading
 import re
 import math
 import os
@@ -31,6 +33,33 @@ import traceback
 from collections import deque
 
 ERROR_LOG = os.path.join(os.path.expanduser("~"), "lailla_error.log")
+CRASH_LOG = os.path.join(os.path.expanduser("~"), ".lailla_crash.log")
+
+try:
+    _crash_fh = open(CRASH_LOG, "a", encoding="utf-8", buffering=1)
+    faulthandler.enable(file=_crash_fh, all_threads=True)
+except Exception:
+    _crash_fh = None
+
+
+def _log_unhandled(exc_type, exc_value, exc_tb):
+    msg = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    entry = f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] UNHANDLED EXCEPTION\n{msg}\n"
+    try:
+        with open(CRASH_LOG, "a", encoding="utf-8") as f:
+            f.write(entry)
+    except Exception:
+        pass
+    try:
+        sys.stderr.write(entry)
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+sys.excepthook = _log_unhandled
+if hasattr(threading, "excepthook"):
+    threading.excepthook = lambda args: _log_unhandled(args.exc_type, args.exc_value, args.exc_traceback)
 
 
 def _fatal(title, details):
@@ -205,10 +234,27 @@ GLOBAL_DEFAULTS = {"stretch_minutes": 50, "sleep_seconds": 75,
                    "hide_mode": False,
                    "art_style": "new", "skin": "orange_tabby",
                    "gravity": True, "no_shorts": False,
+                   "no_shorts_mode": "off",
+                   "accessory_headwear": "none",
+                   "accessory_eyewear": "none",
+                   "accessory_headphones": "none",
+                   "accessory_randomize": False,
+                   "music_mode_setting": "auto",
+                   "coding_mode": True,
+                   "typing_glasses_mode": "auto",
+                   "typing_glasses_style": "round_glasses",
+                   "nightcap_style": "nightcap",
+                   "pomodoro_focus_min": 25,
+                   "pomodoro_break_min": 5,
+                   "petting_enabled": True,
+                   "edge_peek": True,
+                   "custom_quotes": [],
                    "game_mode": False, "game_mode_action": "suspend",
                    "game_ignore_browsers": True, "game_processes": [],
                    "cpu_monitor": False, "cpu_threshold": 85,
                    "low_battery_nudge": True, "late_night_mode": True,
+                   "nightcap_start_hour": 23, "nightcap_end_hour": 6,
+                   "nightcap_sleep_only": True,
                    "custom_cat_name": "Lailla", "custom_cat_pfp": ""}
 
 (IDLE, KNEAD, SLEEP, CHASE, DRAG, STRETCH,
@@ -1814,15 +1860,14 @@ class SoundFX:
         self._play("shot")
 
     def purr(self, loop=False):
-        self._play("purr", loop=loop)
+        # Purring feature removed (visual petting remains silent)
+        pass
 
     def purr_sleep(self):
-        # the sleeping purr; falls back to the petting one if not present
-        self._play("purr_sleep" if "purr_sleep" in self._paths else "purr")
+        pass
 
     def stop_purr(self):
-        self._stop("purr")
-        self._stop("purr_sleep")
+        pass
 
     def hit(self):
         self._play("hit")
@@ -1918,22 +1963,29 @@ class _AudioMeter:
         if platform.system() != "Windows":
             return 0.0
         now = time.time()
-        if self._meter is None:
-            if now < self._dead_until:
+        # Dynamically re-query the default audio endpoint every 2s so switching
+        # to wired or Bluetooth earphones takes effect immediately.
+        last_init = getattr(self, "_last_init_at", 0.0)
+        if self._meter is None or (now - last_init) >= 2.0:
+            if self._meter is None and now < self._dead_until:
                 return 0.0
             try:
                 self._init_com()
-            except Exception:
-                self._dead_until = now + 30
+                self._last_init_at = now
+            except Exception as e:
+                self._meter = None
+                self._dead_until = now + 10.0
+                _log_unhandled(type(e), e, e.__traceback__)
                 return 0.0
         try:
             v = self._c_float(0.0)
             if self._peak_fn(self._meter, self._byref(v)) != 0:
-                raise OSError
+                raise OSError("GetPeakValue failed")
             return max(0.0, min(1.0, v.value))
-        except Exception:
-            self._meter = None          # device changed: re-init later
-            self._dead_until = now + 5
+        except Exception as e:
+            self._meter = None          # device changed: re-init on next poll
+            self._dead_until = now + 2.0
+            _log_unhandled(type(e), e, e.__traceback__)
             return 0.0
 
 
@@ -3134,15 +3186,61 @@ class GuardBeam(QWidget):
         p.drawEllipse(QPointF(lx, ly), 10, 10)
 
 
+def _apply_no_activate(widget):
+    """Apply Qt.WindowDoesNotAcceptFocus and Win32 WS_EX_NOACTIVATE so overlays
+    and speech bubbles never steal focus from active apps or browsers."""
+    try:
+        widget.setAttribute(Qt.WA_ShowWithoutActivating, True)
+    except Exception:
+        pass
+    if platform.system() != "Windows":
+        return
+    try:
+        hwnd = int(widget.winId())
+        GWL_EXSTYLE = -20
+        WS_EX_NOACTIVATE = 0x08000000
+        user32 = ctypes.windll.user32
+        ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        if not (ex & WS_EX_NOACTIVATE):
+            user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE)
+    except Exception:
+        pass
+
+
+class LaserDotWindow(QWidget):
+    """Tiny click-through, non-focus-stealing red pixel laser dot."""
+
+    def __init__(self):
+        super().__init__(None, Qt.FramelessWindowHint
+                         | Qt.WindowStaysOnTopHint | Qt.Tool
+                         | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        self.setFixedSize(18, 18)
+        _apply_no_activate(self)
+
+    def paintEvent(self, _ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, False)
+        p.fillRect(4, 4, 10, 10, QColor(255, 50, 50, 70))
+        p.fillRect(6, 6, 6, 6, QColor(255, 45, 45, 190))
+        p.fillRect(7, 7, 4, 4, QColor(255, 220, 220, 255))
+        p.end()
+
+
 class BubbleWindow(QWidget):
     """A speech bubble in its own window: stretches to fit long text
     (AI answers), floats above the cat, follows it, ignores the mouse."""
 
     def __init__(self):
         super().__init__(None, Qt.FramelessWindowHint
-                         | Qt.WindowStaysOnTopHint | Qt.Tool)
+                         | Qt.WindowStaysOnTopHint | Qt.Tool
+                         | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        _apply_no_activate(self)
         self.text = ""
         self.full_text = ""
         self._chars = 0
@@ -4009,9 +4107,13 @@ class Manager(QObject):
         self._ask_box = None
         self._music_hist = deque(maxlen=24)
         self.music_on = False
+        self._bg_audio_peak = 0.0
+        self._bg_hp_connected = False
+        self._bg_stop = False
+        self._start_bg_poller()
         self._music_timer = QTimer()
         self._music_timer.timeout.connect(self._poll_music)
-        self._music_timer.start(120)
+        self._music_timer.start(1000)
         self._guard_beam = None
         self._duck_game = None          # easter-egg minigame window
         self._rps_game = None           # rock-paper-scissors window
@@ -4109,9 +4211,12 @@ class Manager(QObject):
     # --------------------------------------------------------- settings ----
     def _poll_system(self):
         """Lightweight 3-second check for Game Mode, CPU, Battery, and Late-Night Mode."""
-        import lailla_system
-        g = self.cfg["global"]
-        now = time.time()
+        try:
+            import lailla_system
+            g = self.cfg["global"]
+            now = time.time()
+        except Exception:
+            return
 
         # 1. Game Mode (Auto-Suspend / Auto-Quit)
         if g.get("game_mode", False):
@@ -4120,6 +4225,7 @@ class Manager(QObject):
                 plist, ignore_browsers=bool(g.get("game_ignore_browsers", True))
             )
             if running and not self._game_suspended:
+                self.stop_laser_pointer()
                 if g.get("game_mode_action", "suspend") == "quit":
                     QApplication.instance().quit()
                     return
@@ -4156,6 +4262,17 @@ class Manager(QObject):
         # Skip cosmetic checks while suspended for a game
         if self._game_suspended:
             return
+
+        # 1b. Occasional accessory randomizer (every 8 minutes when enabled)
+        if g.get("accessory_randomize", False):
+            next_rand = getattr(self, "_acc_rand_at", 0.0)
+            if next_rand <= 0.0:
+                self._acc_rand_at = now + 480.0
+            elif now >= next_rand:
+                self._acc_rand_at = now + 480.0
+                p = self.primary()
+                if p is not None and p.state != SLEEP and not g.get("force_sleep", False):
+                    self.randomize_accessories()
 
         # 2. High CPU Warning (sustained > threshold for 12s, 5-min cooldown)
         pct = self._cpu_mon.sample()
@@ -4196,8 +4313,16 @@ class Manager(QObject):
                         if line:
                             p.say(line, 5.5, "#7EB08D")
 
-        # 4. Late-Night Mode & gentle time-of-day chatter
-        if g.get("late_night_mode", True) and lailla_system.is_late_night():
+        # 4. Late-Night Mode (configurable start hour, default 23:00 -> 06:00)
+        nc_start = int(g.get("nightcap_start_hour", 23))
+        nc_end = int(g.get("nightcap_end_hour", 6))
+        in_night = lailla_system.in_hour_window(nc_start, nc_end)
+        if g.get("late_night_mode", True) and in_night:
+            if now >= getattr(self, "_late_night_yawn_at", 0.0):
+                self._late_night_yawn_at = now + random.uniform(180.0, 420.0)
+                p = self.primary()
+                if p is not None and p.state != SLEEP:
+                    p.yawn_until = now + 1.2
             if now - self._late_night_say_at > 1200.0:
                 self._late_night_say_at = now
                 p = self.primary()
@@ -4211,10 +4336,28 @@ class Manager(QObject):
             self._late_night_say_at = now
             p = self.primary()
             if p is not None and p.state == IDLE:
-                import dialogue
-                line = dialogue.pick(dialogue.time_of_day_category())
-                if line:
-                    p.say(line, 4.2)
+                quotes = [str(q).strip() for q in g.get("custom_quotes", []) if str(q).strip()]
+                if quotes and random.random() < 0.65:
+                    p.say(random.choice(quotes), 4.5)
+                else:
+                    import dialogue
+                    line = dialogue.pick(dialogue.time_of_day_category())
+                    if line:
+                        p.say(line, 4.2)
+
+        # 5. Edge Peeking (occasional gentle tuck behind left/right screen edge while idle)
+        if g.get("edge_peek", True) and not g.get("force_sleep", False):
+            next_pk = getattr(self, "_edge_peek_at", 0.0)
+            if next_pk <= 0.0:
+                self._edge_peek_at = now + random.uniform(180.0, 300.0)
+            elif now >= next_pk:
+                self._edge_peek_at = now + random.uniform(240.0, 420.0)
+                p = self.primary()
+                if (p is not None and p.state == IDLE and not p.dragging
+                        and p.glide_target is None
+                        and not getattr(self, "_laser_until", 0.0)):
+                    p.state = PEEK
+                    p._peek_since = now
 
     def toggle_game_mode(self):
         g = self.cfg["global"]
@@ -4250,11 +4393,220 @@ class Manager(QObject):
         g = self.cfg["global"]
         g["late_night_mode"] = not g.get("late_night_mode", True)
         save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def set_nightcap_start_hour(self, hour):
+        g = self.cfg["global"]
+        g["nightcap_start_hour"] = int(hour) % 24
+        g["nightcap_end_hour"] = 6
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def toggle_nightcap_sleep_only(self):
+        g = self.cfg["global"]
+        g["nightcap_sleep_only"] = not g.get("nightcap_sleep_only", True)
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def set_nightcap_style(self, vid):
+        self.cfg["global"]["nightcap_style"] = str(vid or "nightcap")
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def set_typing_glasses_mode(self, mode):
+        mode = str(mode or "auto")
+        if mode not in ("auto", "always", "off"):
+            mode = "auto"
+        self.cfg["global"]["typing_glasses_mode"] = mode
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def set_typing_glasses_style(self, vid):
+        self.cfg["global"]["typing_glasses_style"] = str(vid or "round_glasses")
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def set_music_mode_setting(self, mode):
+        mode = str(mode or "auto")
+        if mode not in ("auto", "headphones", "always", "off"):
+            mode = "auto"
+        g = self.cfg["global"]
+        g["music_mode_setting"] = mode
+        g["dance_music"] = (mode != "off")
+        if mode == "off":
+            self.music_mode = "off"
+            self.music_on = False
+        elif mode == "always":
+            self.music_mode = "listen"
+            self.music_on = True
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def test_perch_now(self):
+        """Immediately try perching on a suitable visible non-fullscreen window
+        (allowing Lailla Settings itself as a fallback so testing works anytime)."""
+        c = self.primary()
+        if c is None:
+            return False
+        if c.dragging or c.state == SLEEP:
+            self.say_primary("wake me up first to perch!", 2.5)
+            return False
+        try:
+            ok = bool(c.try_perch(allow_settings=True)) if hasattr(c, "try_perch") else False
+            if not ok:
+                self.say_primary("no room above any open window right now.", 3.0)
+            return ok
+        except Exception as e:
+            _log_unhandled(type(e), e, e.__traceback__)
+            return False
+
+    def toggle_coding_mode(self):
+        g = self.cfg["global"]
+        g["coding_mode"] = not g.get("coding_mode", True)
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+
+    def toggle_petting(self):
+        g = self.cfg["global"]
+        g["petting_enabled"] = not g.get("petting_enabled", True)
+        save_config(self.cfg)
+
+    def toggle_edge_peek(self):
+        g = self.cfg["global"]
+        g["edge_peek"] = not g.get("edge_peek", True)
+        save_config(self.cfg)
+
+    def set_custom_quotes(self, lines):
+        cleaned = [str(x).strip() for x in (lines or []) if str(x).strip()]
+        self.cfg["global"]["custom_quotes"] = cleaned[:100]
+        save_config(self.cfg)
+
+    def start_laser_pointer(self, secs=15.0):
+        self._laser_until = time.time() + float(secs)
+        dot = getattr(self, "_laser_dot", None)
+        if dot is None:
+            dot = LaserDotWindow()
+            self._laser_dot = dot
+        cur = QCursor.pos()
+        dot.move(cur.x() - 9, cur.y() - 9)
+        dot.show()
+        self.say_primary("laser time!", 2.0)
+
+    def stop_laser_pointer(self):
+        self._laser_until = 0.0
+        dot = getattr(self, "_laser_dot", None)
+        if dot is not None:
+            try:
+                dot.hide()
+            except Exception:
+                pass
+
+    def start_pomodoro_preset(self, focus_min, break_min):
+        focus_min = max(1, int(focus_min))
+        break_min = max(1, int(break_min))
+        g = self.cfg["global"]
+        g["pomodoro_focus_min"] = focus_min
+        g["pomodoro_break_min"] = break_min
+        save_config(self.cfg)
+        self.start_pomodoro(focus_min, "focus", loop=(focus_min, break_min))
+
+    def prompt_custom_pomodoro(self):
+        g = self.cfg["global"]
+        cur_f = int(g.get("pomodoro_focus_min", 25))
+        cur_b = int(g.get("pomodoro_break_min", 5))
+        f_val, ok = QInputDialog.getInt(None, "Custom Focus Timer", "Focus minutes:", cur_f, 1, 180, 1)
+        if not ok:
+            return
+        b_val, ok = QInputDialog.getInt(None, "Custom Focus Timer", "Break minutes:", cur_b, 1, 60, 1)
+        if not ok:
+            return
+        self.start_pomodoro_preset(f_val, b_val)
 
     def set_start_with_windows(self, enabled):
         import lailla_system
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py")
         return lailla_system.set_startup_enabled(bool(enabled), script)
+
+    def set_accessory(self, slot, variant_id):
+        import accessories
+        key = accessories.SLOT_CONFIG_KEYS.get(slot)
+        if not key:
+            return
+        # Updates base_accessories only; clicking None clears base without
+        # breaking future temporary context triggers or the randomizer.
+        self.cfg["global"][key] = str(variant_id or "none")
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+        w = getattr(self, "_settings", None)
+        if w is not None and hasattr(w, "refresh_accessories_ui"):
+            try:
+                w.refresh_accessories_ui()
+            except Exception:
+                pass
+
+    def toggle_accessory_randomize(self):
+        g = self.cfg["global"]
+        g["accessory_randomize"] = not g.get("accessory_randomize", False)
+        self._acc_rand_at = time.time() + 480.0 if g["accessory_randomize"] else 0.0
+        save_config(self.cfg)
+
+    def randomize_accessories(self):
+        import accessories, random
+        g = self.cfg["global"]
+        for slot, key in accessories.SLOT_CONFIG_KEYS.items():
+            opts = [vid for vid, _lbl in accessories.SLOT_OPTIONS[slot]]
+            if random.random() < 0.45:
+                g[key] = "none"
+            else:
+                g[key] = random.choice([v for v in opts if v != "none"])
+        save_config(self.cfg)
+        for c in self.cats:
+            try:
+                c.update()
+            except Exception:
+                pass
+        w = getattr(self, "_settings", None)
+        if w is not None and hasattr(w, "refresh_accessories_ui"):
+            try:
+                w.refresh_accessories_ui()
+            except Exception:
+                pass
 
     def set_freq(self, key, val):
         self.cfg["global"][key] = str(val)
@@ -4441,16 +4793,25 @@ class Manager(QObject):
         save_config(self.cfg)
 
     def open_settings(self):
-        w = getattr(self, "_settings", None)
-        if w is None:
-            import lailla_ui
-            w = self._settings = lailla_ui.LaillaSettingsWindow(self)
-        else:
-            w.rebuild()
-        w.show()
-        w.setWindowState(w.windowState() & ~Qt.WindowMinimized)
-        w.raise_()
-        w.activateWindow()
+        try:
+            w = getattr(self, "_settings", None)
+            if w is None:
+                import lailla_ui
+                w = self._settings = lailla_ui.LaillaSettingsWindow(self)
+            else:
+                w.rebuild()
+            w.showNormal()
+            w.raise_()
+            w.activateWindow()
+        except Exception:
+            import traceback
+            tb = traceback.format_exc()
+            print(f"[Lailla] Failed to open Settings:\n{tb}", file=sys.stderr, flush=True)
+            try:
+                with open(ERROR_LOG, "a", encoding="utf-8") as f:
+                    f.write(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] open_settings failed:\n{tb}\n")
+            except Exception:
+                pass
 
     # ------------------------------------------------------------ art style --
     def set_skin(self, skin_id):
@@ -4724,6 +5085,19 @@ class Manager(QObject):
 
     def tick(self):
         now = time.time()
+        # Adaptive FPS: ~60 FPS (16ms) during active interactions, ~22 FPS (45ms) when idle/sleeping
+        active_fx = (
+            self.dragging
+            or self.state in (CHASE, DRAG, DANCE, STRETCH)
+            or self.glide_target is not None
+            or getattr(self, "_falling", False)
+            or getattr(self.mgr, "_laser_until", 0.0) > now
+            or getattr(self.mgr, "_wool_ball", None) is not None
+            or now < getattr(self, "_petting_until", 0.0)
+        )
+        want_ms = 16 if active_fx else 45
+        if self.timer.interval() != want_ms:
+            self.timer.setInterval(want_ms)
         self._check_cmd()
         try:
             self._autoclose_tick(now)
@@ -4775,18 +5149,25 @@ class Manager(QObject):
             if remaining <= 0:
                 kind = self.pomo_kind
                 self.pomo_end = self.pomo_kind = None
+                p = self.primary()
                 if self.pomo_loop:
                     f, b = self.pomo_loop
                     if kind == "focus":
                         self.pomo_kind, self.pomo_end = "break", now + b * 60
+                        if p is not None and p.state != SLEEP:
+                            p.state = STRETCH
+                            p.stretch_until = now + 4.0
                         self.celebrate(self._named(
-                            f"focus done! {b} min break 🎉"))
+                            f"break time! ({b}m) stretch & drink water."))
                     else:
                         self.pomo_kind, self.pomo_end = "focus", now + f * 60
                         self.celebrate(self._named(
                             f"break's over — {f} min focus!"))
                 else:
-                    self.celebrate(self._named("focus done! Break time? 🎉"
+                    if kind == "focus" and p is not None and p.state != SLEEP:
+                        p.state = STRETCH
+                        p.stretch_until = now + 4.0
+                    self.celebrate(self._named("focus done! stretch & grab some water."
                                                if kind == "focus"
                                                else "break's over — let's go!"))
         elif self.tray and not self.agent_working:
@@ -5207,6 +5588,17 @@ class Manager(QObject):
         self.save_all()
 
     def save_all(self):
+        self._bg_stop = True
+        for c in getattr(self, "cats", []):
+            try:
+                c.stop_all_looping_sounds()
+            except Exception:
+                pass
+        if getattr(self, "_sfx", None) is not None:
+            try:
+                self._sfx.stop_purr()
+            except Exception:
+                pass
         for c in self.cats:
             if not c.peeking:
                 self.cfg["cats"][c.index]["pos"] = [c.x(), c.y()]
@@ -5317,40 +5709,72 @@ class Manager(QObject):
         self.say_primary("I only hunt wiggles now!" if g["laser_only"]
                          else "I'll chase any fast cursor!", 2.5)
 
+    def _start_bg_poller(self):
+        """Single lightweight background worker thread for Core Audio / headphone
+        polling so the Qt UI thread never blocks on COM, PowerShell, or Win32."""
+        def _loop():
+            hp_at = 0.0
+            while not getattr(self, "_bg_stop", False):
+                try:
+                    setting = str(self.cfg["global"].get("music_mode_setting", "auto"))
+                    if setting in ("auto", "headphones"):
+                        try:
+                            self._bg_audio_peak = float(self._audio.peak())
+                        except Exception:
+                            self._bg_audio_peak = 0.0
+                    else:
+                        self._bg_audio_peak = 0.0
+                    now = time.time()
+                    if setting == "headphones" and now >= hp_at:
+                        hp_at = now + 8.0
+                        import lailla_system
+                        self._bg_hp_connected = lailla_system.has_headphones_connected()
+                except Exception:
+                    pass
+                time.sleep(1.2)
+        threading.Thread(target=_loop, daemon=True).start()
+
     def _poll_music(self):
-        if not self.cfg["global"].get("dance_music", True):
+        try:
+            setting = str(self.cfg["global"].get("music_mode_setting", "auto"))
+            if setting == "off":
+                self.music_on = False
+                self.music_mode = "off"
+                return
+            if setting == "always":
+                self.music_mode = "dance" if self.cfg["global"].get("dance_on_sound", False) else "listen"
+                self.music_on = True
+                return
+            if setting == "headphones" and not getattr(self, "_bg_hp_connected", False):
+                self.music_on = False
+                self.music_mode = "off"
+                return
+            if not self.cfg["global"].get("dance_music", True):
+                self.music_on = False
+                self.music_mode = "off"
+                return
+            our_sound = (getattr(self.primary(), "_purring", False)
+                         or self._duck_game is not None)
+            if our_sound:
+                return
+            now = time.time()
+            pk = float(getattr(self, "_bg_audio_peak", 0.0))
+            if pk > 0.005:
+                self._music_last_loud = now
+                meter_on = True
+            else:
+                meter_on = (now - getattr(self, "_music_last_loud", 0.0)) < 2.5
+            self._meter_on = meter_on
+            if not meter_on:
+                self.music_mode = "off"
+            elif self.cfg["global"].get("dance_on_sound", False):
+                self.music_mode = "dance"
+            else:
+                self.music_mode = "listen"
+            self.music_on = self.music_mode == "dance"
+        except Exception:
             self.music_on = False
             self.music_mode = "off"
-            return
-        # while WE are making noise (purr, game sounds) the mic-style meter
-        # can't tell our sound from real music, so FREEZE the current music
-        # state rather than touching it — don't turn headphones on because of
-        # our own purr, and don't turn them off if real music was already
-        # playing (that caused a flicker when petting during music).
-        our_sound = (getattr(self.primary(), "_purring", False)
-                     or self._duck_game is not None)
-        if our_sound:
-            return          # leave music_on / music_mode exactly as they are
-        self._music_hist.append(self._audio.peak())
-        h = list(self._music_hist)
-        if len(h) < 12:
-            return
-        loud = sum(1 for v in h if v > 0.015)
-        meter_on = getattr(self, "_meter_on", False)
-        if not meter_on and loud >= int(len(h) * 0.7):
-            meter_on = True
-        elif meter_on and loud <= int(len(h) * 0.15):
-            meter_on = False
-        self._meter_on = meter_on
-        # sound playing -> headphones on; the full dance-with-notes show
-        # only if the user enabled it in Behavior
-        if not meter_on:
-            self.music_mode = "off"
-        elif self.cfg["global"].get("dance_on_sound", False):
-            self.music_mode = "dance"
-        else:
-            self.music_mode = "listen"
-        self.music_on = self.music_mode == "dance"
 
     def music_doctor(self):
         t_end = time.time() + 5
@@ -5662,8 +6086,9 @@ class Manager(QObject):
         swats the X and it closes."""
         g = self.cfg["global"]
         want_list = g.get("autoclose", False) and g.get("autoclose_list")
-        if platform.system() != "Windows" or not (
-                want_list or g.get("no_shorts", False)):
+        shorts_mode = str(g.get("no_shorts_mode", "off"))
+        shorts_on = bool(g.get("no_shorts", False)) and shorts_mode != "off"
+        if platform.system() != "Windows" or not (want_list or shorts_on):
             self._ac_job = None
             return
         if getattr(self, "_game_suspended", False) or g.get("force_sleep", False):
@@ -5708,7 +6133,7 @@ class Manager(QObject):
             try:
                 if g.get("autoclose", False) and g.get("autoclose_list"):
                     hit = ac.find(g["autoclose_list"])
-                if not hit and g.get("no_shorts", False):
+                if not hit and shorts_on:
                     hit = self._shorts_hit(ac)
             except Exception:
                 hit = None
@@ -5718,7 +6143,19 @@ class Manager(QObject):
                 return
             hwnd, kind, entry = hit
             if entry == "__shorts__":
-                kind = "home"                      # Shorts: off to YT home
+                if shorts_mode == "glare":
+                    # Gentle Glare: speech bubble only, never click or navigate
+                    glare_cd = self.__dict__.setdefault("_shorts_glare_cd", {})
+                    if now - glare_cd.get(hwnd, -1e9) >= 60.0:
+                        glare_cd[hwnd] = now
+                        import random
+                        cat.say(random.choice((
+                            "psst... caught you on Shorts.",
+                            "maybe take a quick break?",
+                            "eyes on the good stuff, okay?",
+                        )), 3.5)
+                    return
+                kind = "home"                      # Strict: off to YT home
             raw = cat._win_rect_raw(hwnd)
             if raw is None:
                 return
@@ -5970,10 +6407,35 @@ class Manager(QObject):
 
     def toggle_no_shorts(self):
         g = self.cfg["global"]
-        g["no_shorts"] = not g.get("no_shorts", False)
+        new_on = not g.get("no_shorts", False)
+        g["no_shorts"] = new_on
+        if new_on and g.get("no_shorts_mode", "off") == "off":
+            g["no_shorts_mode"] = "glare"
+        elif not new_on:
+            g["no_shorts_mode"] = "off"
         save_config(self.cfg)
-        self.say_primary("no YouTube Shorts 📵 — I'll close them"
-                         if g["no_shorts"] else "Shorts allowed… for now", 3)
+        mode = g.get("no_shorts_mode", "off")
+        if not new_on or mode == "off":
+            self.say_primary("Shorts allowed… for now", 3)
+        elif mode == "glare":
+            self.say_primary("Anti-Shorts Guard: Gentle Glare", 3)
+        else:
+            self.say_primary("no YouTube Shorts — I'll close them", 3)
+
+    def set_no_shorts_mode(self, mode):
+        mode = str(mode or "off")
+        if mode not in ("off", "glare", "strict"):
+            mode = "off"
+        g = self.cfg["global"]
+        g["no_shorts_mode"] = mode
+        g["no_shorts"] = (mode != "off")
+        save_config(self.cfg)
+        if mode == "off":
+            self.say_primary("Anti-Shorts Guard: Off", 2.5)
+        elif mode == "glare":
+            self.say_primary("Anti-Shorts Guard: Gentle Glare", 2.5)
+        else:
+            self.say_primary("Anti-Shorts Guard: Strict", 2.5)
 
     def toggle_force_sleep(self):
         g = self.cfg["global"]
@@ -7830,10 +8292,12 @@ class CatWindow(QWidget):
         self.mochi = 1.0
 
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-                            | Qt.Tool)
+                            | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.setMouseTracking(True)
         self.setWindowTitle(APP_NAME)
+        _apply_no_activate(self)
         self._frame_cache = {}
         self._resize_to_sprite()
 
@@ -8083,6 +8547,28 @@ class CatWindow(QWidget):
         treat_act = QAction("Give Treat", menu)
         treat_act.triggered.connect(lambda _=False: mgr.give_treat())
         menu.addAction(treat_act)
+        laser_act = QAction("Laser Pointer (15s)", menu)
+        laser_act.triggered.connect(lambda _=False: mgr.start_laser_pointer(15.0))
+        menu.addAction(laser_act)
+        perch_act = QAction("Test Perch Now", menu)
+        perch_act.triggered.connect(lambda _=False: mgr.test_perch_now())
+        menu.addAction(perch_act)
+
+        focus_menu = menu.addMenu("Focus Timer")
+        p25 = QAction("25 / 5 min (Classic)", focus_menu)
+        p25.triggered.connect(lambda _=False: mgr.start_pomodoro_preset(25, 5))
+        focus_menu.addAction(p25)
+        p50 = QAction("50 / 10 min (Deep)", focus_menu)
+        p50.triggered.connect(lambda _=False: mgr.start_pomodoro_preset(50, 10))
+        focus_menu.addAction(p50)
+        pcus = QAction("Custom Minutes...", focus_menu)
+        pcus.triggered.connect(lambda _=False: mgr.prompt_custom_pomodoro())
+        focus_menu.addAction(pcus)
+        if mgr.pomo_end is not None:
+            focus_menu.addSeparator()
+            pstop = QAction("Stop Timer", focus_menu)
+            pstop.triggered.connect(lambda _=False: mgr.stop_pomodoro())
+            focus_menu.addAction(pstop)
         menu.addSeparator()
 
         skins_menu = menu.addMenu("Skins")
@@ -8298,20 +8784,58 @@ class CatWindow(QWidget):
 
     def tick(self):
         now = time.time()
+        # Adaptive FPS: ~60 FPS (16ms) during active interactions, ~22 FPS (45ms) when idle/sleeping
+        active_fx = (
+            self.dragging
+            or self.state in (CHASE, DRAG, DANCE, STRETCH)
+            or self.glide_target is not None
+            or getattr(self, "_falling", False)
+            or getattr(self.mgr, "_laser_until", 0.0) > now
+            or getattr(self.mgr, "_wool_ball", None) is not None
+            or now < getattr(self, "_petting_until", 0.0)
+        )
+        want_ms = 16 if active_fx else 45
+        if self.timer.interval() != want_ms:
+            self.timer.setInterval(want_ms)
         if self._new_art():
             self._art_chute_pad()
         elif getattr(self, "_chute_pad", 0):
             self._set_aura_pad(0)
             self._chute_pad = 0
-        # stop the pet-purr ~5s after the last pet (or immediately if sounds got turned off)
+        # Hard stop for petting purr: 1.8s idle timeout, mute, dragging, or sleep
         if self._purring and (now > self._petting_until
-                              or not _sounds_enabled(self.gcfg)):
+                              or not _sounds_enabled(self.gcfg)
+                              or not self.gcfg.get("purr_enabled", True)
+                              or self.dragging
+                              or self.state in (DRAG, SLEEP)):
             self._purring = False
+            self._petting_until = 0.0
             try:
                 if self.mgr._sfx is not None:
                     self.mgr._sfx.stop_purr()
             except Exception:
                 pass
+
+        # Laser Pointer Toy (15s red dot follow + playful sprint/pounce)
+        laser_until = getattr(self.mgr, "_laser_until", 0.0)
+        if self.index == 0 and laser_until > 0.0:
+            if now >= laser_until or getattr(self.mgr, "_game_suspended", False):
+                self.mgr.stop_laser_pointer()
+                if self.state == CHASE:
+                    self.state = IDLE
+                    self.glide_target = None
+            else:
+                cur = QCursor.pos()
+                dot = getattr(self.mgr, "_laser_dot", None)
+                if dot is not None:
+                    dot.move(cur.x() - 9, cur.y() - 9)
+                if not self.dragging and self.state != SLEEP:
+                    scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+                    tx = max(scr.left(), min(cur.x() - self.width() // 2, scr.right() - self.width()))
+                    ty = max(scr.top(), min(cur.y() - int(self.height() * 0.7), scr.bottom() - self.height()))
+                    self.state = CHASE
+                    self.glide_target = QPoint(tx, ty)
+                    self.flip = (tx < self.x())
         # stop the SLEEP purr the instant the cat leaves SLEEP/yawn or sounds turn off
         prev_st = getattr(self, "_last_sound_state", self.state)
         if prev_st == SLEEP and self.state != SLEEP:
@@ -9412,17 +9936,8 @@ class CatWindow(QWidget):
                                 "x": r.left() + random.randint(20, r.width() - 20),
                                 "y": heart_y, "vy": 1.1, "life": 1.6,
                                 "seed": random.random() * 6})
-                            self._petting_until = now + 5.0
-                            if _sounds_enabled(self.gcfg) \
-                                    and not self._purring:
-                                self._purring = True
-                                try:
-                                    if self.mgr._sfx is None:
-                                        self.mgr._sfx = SoundFX(
-                                            self.mgr.cfg["global"].get("sound_volume", 1.0))
-                                    self.mgr._sfx.purr(loop=True)
-                                except Exception:
-                                    pass
+                            self._petting_until = now + 1.8
+                            # Petting is silent (purring feature removed)
                             import dialogue
                             pline = dialogue.pick("pet")
                             if pline:
@@ -9560,20 +10075,27 @@ class CatWindow(QWidget):
             return int((f["gy"] - f.get("top", 0)) * self._art_k() * self.grow) + 6
         return self._feet_offset()
 
-    def _perch_targets(self):
-        """Visible, non-minimized, decent-sized top-level windows."""
+    def _perch_targets(self, allow_settings=False):
+        """Visible, non-minimized, non-maximized top-level windows in Z-order
+        with at least 50px of space above their top edge."""
         if platform.system() != "Windows":
             return []
         try:
             ctypes, wintypes, u, d, WNDENUMPROC = self._win32()
             own = {int(c.winId()) for c in self.mgr.cats}
+            sett_w = getattr(self.mgr, "_settings", None)
+            sett_hwnd = int(sett_w.winId()) if (sett_w is not None and sett_w.isVisible()) else None
             out = []
+            sett_candidate = None
 
             def cb(hwnd, _l):
+                nonlocal sett_candidate
                 try:
-                    if int(hwnd) in own or not u.IsWindowVisible(hwnd) \
-                            or u.IsIconic(hwnd):
+                    ih = int(hwnd)
+                    if ih in own or not u.IsWindowVisible(hwnd) or u.IsIconic(hwnd):
                         return True
+                    if u.IsZoomed(hwnd):
+                        return True          # skip maximized windows
                     if u.GetWindowTextLengthW(hwnd) == 0:
                         return True
                     cls = ctypes.create_unicode_buffer(64)
@@ -9582,7 +10104,7 @@ class CatWindow(QWidget):
                                      "LaillaSetup"):
                         return True
                     if self._win_cloaked(hwnd):
-                        return True          # ghost: not really on screen
+                        return True
                     if u.getlong(hwnd, -20) & 0x00000080:
                         return True          # WS_EX_TOOLWINDOW
                     raw = self._win_rect_raw(hwnd)
@@ -9591,19 +10113,26 @@ class CatWindow(QWidget):
                     dpr = self._dpr()
                     rect = tuple(int(v / dpr) for v in raw)
                     l_, t_, r_, b_ = rect
-                    if r_ - l_ < 380 or b_ - t_ < 260:
+                    if r_ - l_ < 340 or b_ - t_ < 200:
                         return True
-                    if t_ - self._perch_headroom() < 4:
-                        return True          # no headroom for the cat
+                    # Measure against visible cat headroom (~50px), not huge transparent padding
+                    if t_ < 50:
+                        return True
                     xs = self._visible_top_xs(hwnd, raw)
                     if not xs:
-                        return True          # buried under other windows
-                    out.append((int(hwnd), rect, xs))
+                        xs = [(l_ + r_) // 2]
+                    if ih == sett_hwnd:
+                        if allow_settings:
+                            sett_candidate = (ih, rect, xs)
+                        return True
+                    out.append((ih, rect, xs))
                 except Exception:
                     pass
                 return True
 
             u.EnumWindows(WNDENUMPROC(cb), 0)
+            if not out and allow_settings and sett_candidate is not None:
+                out.append(sett_candidate)
             return out
         except Exception:
             return []
@@ -9722,8 +10251,8 @@ class CatWindow(QWidget):
                                (t + 8) * dpr)
         return res is False          # None (our own cat) never counts
 
-    def try_perch(self, announce=False):
-        targets = self._perch_targets()
+    def try_perch(self, announce=False, allow_settings=False):
+        targets = self._perch_targets(allow_settings=allow_settings)
         if not targets:
             if announce:
                 self.say("no window… nap time then 💤", 2.5)
@@ -10343,10 +10872,8 @@ class CatWindow(QWidget):
     _WALKD = ["walkd_1", "walkd_2", "walkd_3", "walkd_4", "walkd_5", "walkd_6"]
 
     def _wearing_headphones(self):
-        return (self.gcfg.get("dance_music", True)
-                and self.mgr.music_mode in ("listen", "dance")
-                and not self.mgr.cfg["global"].get("guard_mode", False)
-                and self.mgr._duck_game is None)
+        # Disabled legacy baked-in headphones so only accessories.py renders them
+        return False
 
     def _art_face_flip(self):
         """Front poses face the middle of the screen while standing around
@@ -10851,6 +11378,129 @@ class CatWindow(QWidget):
         else:
             p.setRenderHint(QPainter.SmoothPixmapTransform, False)
             p.drawImage(QRectF(x, y, w, h), img)
+        # Universal 3-slot accessory overlay (inherits tilt, mochi stretch, skew, flip)
+        # Context-aware temporary overrides never mutate ~/.lailla.json.
+        g_acc = self.gcfg
+        acc_hw = g_acc.get("accessory_headwear", "none")
+        acc_ew = g_acc.get("accessory_eyewear", "none")
+        acc_hp = g_acc.get("accessory_headphones", "none")
+
+        music_setting = str(g_acc.get("music_mode_setting", "auto"))
+        music_active = (
+            self.state != SLEEP
+            and music_setting != "off"
+            and (music_setting == "always" or self.mgr.music_mode in ("listen", "dance"))
+        )
+        tg_mode = str(g_acc.get("typing_glasses_mode", "auto"))
+        last_key = max(
+            float(getattr(self.mgr.inputs, "last_key_time", 0.0)),
+            float(getattr(self, "_last_key_at", 0.0)),
+        )
+        typing_active = (
+            self.state != SLEEP
+            and tg_mode != "off"
+            and (
+                tg_mode == "always"
+                or self.state == KNEAD
+                or (now - last_key < 3.5)
+            )
+        )
+        focus_active = (
+            self.state != SLEEP
+            and self.mgr.pomo_end is not None
+            and self.mgr.pomo_kind == "focus"
+        )
+        import lailla_system
+        nc_start = int(g_acc.get("nightcap_start_hour", 23))
+        nc_end = int(g_acc.get("nightcap_end_hour", 6))
+        nc_in_window = lailla_system.in_hour_window(nc_start, nc_end)
+        nc_sleep_only = bool(g_acc.get("nightcap_sleep_only", True))
+        nightcap_active = (
+            bool(g_acc.get("late_night_mode", True))
+            and nc_in_window
+            and (self.state == SLEEP if nc_sleep_only else True)
+        )
+
+        # Temporary context_accessories layer cleanly over base_accessories
+        # (never mutating ~/.lailla.json; automatically restores base when ended)
+        tg_style = str(g_acc.get("typing_glasses_style", "round_glasses"))
+        nc_style = str(g_acc.get("nightcap_style", "nightcap"))
+        if music_active and acc_hp == "none":
+            acc_hp = "obsidian_sage"
+        if (typing_active or focus_active) and acc_ew == "none":
+            acc_ew = tg_style if tg_style != "none" else "round_glasses"
+        if nightcap_active and acc_hw == "none":
+            acc_hw = nc_style if nc_style != "none" else "nightcap"
+
+        bob_px = 0.0
+        rig_kind = ("side_walk" if is_walking
+                    else ("comnyang" if cm_rig is not None else "builtin"))
+        if rig_kind == "side_walk":
+            bob_px = (1.0 if (int(now * 9.0) % 4) in (1, 3) else 0.0) * (h / 26.0)
+        if music_active:
+            bob_px += math.sin(now * 6.0) * max(1.0, h * 0.018)
+        elif typing_active:
+            bob_px += abs(math.sin(now * 10.0)) * max(0.8, h * 0.012)
+
+        if (acc_hw != "none" or acc_ew != "none" or acc_hp != "none"):
+            try:
+                import accessories
+                eff_flip = bool(self.flip) if is_walking else bool(flip)
+                accessories.draw_accessories(
+                    p, x, y, w, h,
+                    headwear=acc_hw,
+                    eyewear=acc_ew,
+                    headphones=acc_hp,
+                    rig_kind=rig_kind,
+                    flip=eff_flip,
+                    bob_px=bob_px,
+                    peeking=(self.state == PEEK or getattr(self, "peeking", False)),
+                    sleeping=(self.state == SLEEP),
+                )
+            except Exception:
+                pass
+
+        # Floating pixel hearts while being petted (when Petting & Hearts is enabled)
+        if (g_acc.get("petting_enabled", True)
+                and now < getattr(self, "_petting_until", 0.0)
+                and not dragging):
+            px_h = max(2, int(round(w / 28.0)))
+            heart_pat = (
+                ".X.X.",
+                "XXXXX",
+                "XXXXX",
+                ".XXX.",
+                "..X..",
+            )
+            for i in range(2):
+                ph = (now * 0.75 + i * 0.5) % 1.0
+                alpha = int(max(0, min(255, math.sin(ph * math.pi) * 240)))
+                if alpha < 25:
+                    continue
+                hx = x + w * (0.28 if i == 0 else 0.62) + math.sin(now * 3.0 + i * 2.0) * w * 0.04
+                hy = y + h * (0.14 - ph * 0.24)
+                hc = QColor("#E86A8C")
+                hc.setAlpha(alpha)
+                for ry, row in enumerate(heart_pat):
+                    for rx, ch in enumerate(row):
+                        if ch == "X":
+                            p.fillRect(QRectF(hx + rx * px_h, hy + ry * px_h, px_h, px_h), hc)
+
+        # Occasional floating pixel ♪ notes during Music Mode
+        if music_active and not dragging:
+            px_n = max(2, int(round(w / 24.0)))
+            for i in range(2):
+                phase = (now * 0.55 + i * 0.5) % 1.0
+                alpha = int(max(0, min(255, math.sin(phase * math.pi) * 235)))
+                if alpha < 25:
+                    continue
+                nx = x + w * (0.72 if i == 0 else 0.24) + math.sin(now * 2.5 + i * 2.1) * w * 0.05
+                ny = y + h * (0.18 - phase * 0.22)
+                nc = QColor("#7EB08D" if i == 0 else "#F0C674")
+                nc.setAlpha(alpha)
+                p.fillRect(QRectF(nx, ny, px_n, px_n * 3), nc)
+                p.fillRect(QRectF(nx - px_n, ny + px_n * 2, px_n * 2, px_n), nc)
+                p.fillRect(QRectF(nx + px_n, ny, px_n, px_n), nc)
         sx, sy = w / max(1, f["w"]), h / max(1, f["h"])
         if name.startswith("desk_") and name.endswith("_c") and "mouse" in f:
             mx, my = f["mouse"]
@@ -11014,12 +11664,8 @@ class CatWindow(QWidget):
                 face_flip = cat_cx < screen_mid       # left half → face right
             img = self._frame_image(name, face_flip, hot).copy()
 
-            # headphones: music app playing = worn while dancing; browser
-            # audio = worn quietly on whatever the cat is doing
-            wearing = (self.gcfg.get("dance_music", True)
-                       and self.mgr.music_mode in ("listen", "dance")
-                       and not self.mgr.cfg["global"].get("guard_mode", False)
-                       and self.mgr._duck_game is None)
+            # Legacy baked-in headset disabled so only accessories.py draws headphones
+            wearing = False
             if wearing:
                 hp = QPainter(img)
                 dkc = QColor("#2a2a33")

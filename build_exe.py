@@ -46,6 +46,7 @@ def main():
         "--hidden-import", "lailla_toys",
         "--hidden-import", "comnyang_rig",
         "--hidden-import", "side_walk",
+        "--hidden-import", "accessories",
         "--hidden-import", "dialogue",
         "--hidden-import", "sprites",
         os.path.join(HERE, "main.py"),
